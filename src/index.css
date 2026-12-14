@@ -1,0 +1,35 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&display=swap');
+
+:root {
+  font-family: Inter, sans-serif;
+  color: #302333;
+  background: #f7f1ec;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --plum: #705b6d;
+  --plum-light: #705b6d;
+  --plum-hover: #624b5f;
+  --plum-soft: #493347;
+  --ivory: #f7f1ec;
+  --lavender: #e9dfe7;
+  --copper: #c9825b;
+  --taupe: #d9c8bd;
+  --dark: #302333;
+  --muted: #766d74;
+  --serif: Inter, sans-serif;
+  font-optical-sizing: auto;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 300px; scroll-behavior: smooth; scroll-padding-top: 82px; }
+body { min-width: 300px; margin: 0; }
+button, input, select, textarea { font: inherit; }
+::selection { color: #fffaf7; background: #705b6d; }
+
+#root { min-height: 100vh; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { scroll-behavior: auto !important; }
+}
