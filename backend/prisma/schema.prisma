@@ -1,0 +1,40 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  LEARNER
+  TEACHER
+  INSTRUCTOR
+  ORGANISATION_ADMIN
+  SUPER_ADMIN
+}
+
+model User {
+  id        String              @id @default(uuid())
+  name      String
+  email     String              @unique
+  password  String
+  isActive  Boolean             @default(true)
+  roles     UserRoleAssignment[]
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+}
+
+model UserRoleAssignment {
+  id        String   @id @default(uuid())
+  userId    String
+  role      Role
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, role])
+  @@index([userId])
+}
