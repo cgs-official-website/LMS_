@@ -5,6 +5,8 @@ const cors = require("cors");
 const authRoutes = require("./routes/authRoutes");
 const roleRoutes = require("./routes/roleRoutes");
 const userRoutes = require("./routes/userRoutes");
+const teacherRoutes = require("./routes/teacherRoutes");
+const instructorRoutes = require("./routes/instructorRoutes");
 require("dotenv").config();
 
 const prisma = require("./prisma");
@@ -16,7 +18,8 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/users", userRoutes);
-
+app.use("/api/teacher", teacherRoutes);
+app.use("/api/instructor", instructorRoutes);
 
 // Backend test
 app.get("/", (req, res) => {

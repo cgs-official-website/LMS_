@@ -1,0 +1,40 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 1,
+      "title": "Introduction to HTML",
+      "course": "Full Stack Web Development",
+      "type": "Video",
+      "duration": "25 min",
+      "status": "Draft",
+      "date": "2026-12-10"
+    },
+    {
+      "id": 2,
+      "title": "CSS Fundamentals",
+      "course": "Full Stack Web Development",
+      "type": "Document",
+      "duration": "20 min",
+      "status": "Published",
+      "date": "2026-12-12"
+    },
+    {
+      "id": 3,
+      "title": "Python Variables and Data Types",
+      "course": "Python Programming",
+      "type": "Video",
+      "duration": "35 min",
+      "status": "Draft",
+      "date": "2026-12-14"
+    },
+    {
+      "id": 4,
+      "title": "Design Principles",
+      "course": "UI/UX Design Fundamentals",
+      "type": "Text",
+      "duration": "15 min",
+      "status": "Published",
+      "date": "2026-12-15"
+    }
+  ]
+}

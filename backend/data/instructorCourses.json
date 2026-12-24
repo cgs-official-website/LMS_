@@ -1,0 +1,52 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 1,
+      "title": "Full Stack Web Development",
+      "category": "Programming",
+      "level": "Intermediate",
+      "learners": 85,
+      "rating": 4.7,
+      "lessons": 12,
+      "progress": 78,
+      "status": "Published",
+      "image": "code"
+    },
+    {
+      "id": 2,
+      "title": "Python Programming",
+      "category": "Programming",
+      "level": "Beginner",
+      "learners": 96,
+      "rating": 4.6,
+      "lessons": 14,
+      "progress": 65,
+      "status": "Published",
+      "image": "python"
+    },
+    {
+      "id": 3,
+      "title": "UI/UX Design Fundamentals",
+      "category": "Design",
+      "level": "Beginner",
+      "learners": 64,
+      "rating": 4.8,
+      "lessons": 10,
+      "progress": 0,
+      "status": "Draft",
+      "image": "design"
+    },
+    {
+      "id": 1798103026787,
+      "title": "java",
+      "category": "program",
+      "level": "Beginner",
+      "learners": 0,
+      "rating": 0,
+      "lessons": 0,
+      "progress": 0,
+      "status": "Draft",
+      "image": "new"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 3,
+      "title": "Discussion Reply Received",
+      "message": "Diya Patel has replied to the discussion about JavaScript Array Methods.",
+      "type": "Discussion",
+      "course": "JavaScript Masterclass",
+      "date": "Today",
+      "time": "09:10 AM",
+      "read": true
+    },
+    {
+      "id": 4,
+      "title": "Course Content Updated",
+      "message": "Your course materials were updated successfully.",
+      "type": "Course Update",
+      "course": "Frontend Development",
+      "date": "Yesterday",
+      "time": "04:20 PM",
+      "read": true
+    },
+    {
+      "id": 6,
+      "title": "Learner Feedback Received",
+      "message": "A learner has submitted feedback on your recent course session.",
+      "type": "Learner Activity",
+      "course": "Full Stack Web Development",
+      "date": "16 Dec 2026",
+      "time": "11:30 AM",
+      "read": true
+    },
+    {
+      "id": 7,
+      "title": "Profile Information Updated",
+      "message": "Your instructor profile information was successfully updated.",
+      "type": "System",
+      "course": "General",
+      "date": "15 Dec 2026",
+      "time": "10:00 AM",
+      "read": true
+    }
+  ]
+}
