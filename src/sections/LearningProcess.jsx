@@ -17,7 +17,7 @@ function LearningProcess() {
           <div className="process-quote">
             <span className="process-quote__mark">“</span>
             <p>You don’t need to have it all figured out. You just need a place to begin.</p>
-            <span className="process-quote__byline">The Learnova approach</span>
+            <span className="process-quote__byline">The nexora approach</span>
           </div>
         </div>
         <ol className="process-list">

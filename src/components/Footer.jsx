@@ -3,7 +3,7 @@ import Logo from './Logo.jsx'
 import { Link } from 'react-router-dom'
 
 const footerLinks = [
-  { heading: 'Explore', items: [['About Learnova', '/#about'], ['Courses', '/courses'], ['How it works', '/#process'], ['Pricing', '/#pricing']] },
+  { heading: 'Explore', items: [['About nexora', '/#about'], ['Courses', '/courses'], ['How it works', '/#process'], ['Pricing', '/#pricing']] },
   { heading: 'For teams', items: [['Institutions', '/#institutions'], ['Businesses', '/#business'], ['Training institutes', '/#training']] },
   { heading: 'Get in touch', items: [['Contact us', '/contact'], ['Talk to our team', '/contact'], ['Become a partner', '/contact']] },
 ]
@@ -17,9 +17,9 @@ function Footer() {
             <Logo light />
             <p>Learning that moves you forward.<br />A clearer path to your next big thing.</p>
             <div className="social-links" aria-label="Social media">
-              <a href="https://www.linkedin.com/" aria-label="Learnova on LinkedIn">in</a>
-              <a href="https://www.instagram.com/" aria-label="Learnova on Instagram">ig</a>
-              <a href="https://www.youtube.com/" aria-label="Learnova on YouTube"><Icon name="play" size={16} /></a>
+              <a href="https://www.linkedin.com/" aria-label="nexora on LinkedIn">in</a>
+              <a href="https://www.instagram.com/" aria-label="nexora on Instagram">ig</a>
+              <a href="https://www.youtube.com/" aria-label="nexora on YouTube"><Icon name="play" size={16} /></a>
             </div>
           </div>
           {footerLinks.map((group) => (
@@ -30,12 +30,12 @@ function Footer() {
           ))}
           <div className="footer-contact">
             <h3>Say hello</h3>
-            <a href="mailto:hello@learnova.example">hello@learnova.example</a>
+            <a href="mailto:hello@nexora.example">hello@nexora.example</a>
             <p>Questions, ideas, or just curious? We’d love to hear from you.</p>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>Learnova. Made for curious minds.</span>
+          <span>nexora. Made for curious minds.</span>
           <div><Link to="/contact">Privacy</Link><Link to="/contact">Terms</Link></div>
         </div>
       </div>

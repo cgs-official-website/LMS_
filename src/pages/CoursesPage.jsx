@@ -46,7 +46,7 @@ function CoursesPage() {
     <div className="page-shell courses-page">
       <section className="courses-hero">
         <div className="container">
-          <Link className="back-home-link" to="/"><Icon name="arrow" size={16} /> Back to Learnova</Link>
+          <Link className="back-home-link" to="/"><Icon name="arrow" size={16} /> Back to nexora</Link>
           <span className="eyebrow">A good place to begin</span>
           <h1>Find a course that<br /><em>moves you forward.</em></h1>
           <p>Explore practical courses and carefully sequenced specializations for skills that matter in work and life.</p>

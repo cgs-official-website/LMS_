@@ -5,11 +5,20 @@ const router = express.Router();
 const authenticateToken = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
 const {
+  createUser,
   getAllUsers,
   getUserById,
   updateUser,
+  updateUserStatus,
   deleteUser
 } = require("../controllers/userController");
+
+router.post(
+  "/",
+  authenticateToken,
+  authorizeRoles("SUPER_ADMIN"),
+  createUser
+);
 
 router.get(
   "/",
@@ -30,6 +39,12 @@ router.put(
   authenticateToken,
   authorizeRoles("SUPER_ADMIN"),
   updateUser
+);
+router.patch(
+  "/:id/status",
+  authenticateToken,
+  authorizeRoles("SUPER_ADMIN"),
+  updateUserStatus
 );
 router.delete(
   "/:id",

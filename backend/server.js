@@ -1,22 +1,48 @@
+
 const authenticateToken = require("./middleware/authMiddleware");
 const express = require("express");
 const authorizeRoles = require("./middleware/roleMiddleware");
 const cors = require("cors");
+
 const authRoutes = require("./routes/authRoutes");
 const roleRoutes = require("./routes/roleRoutes");
 const userRoutes = require("./routes/userRoutes");
-require("dotenv").config();
+const permissionRoutes = require("./routes/permissionRoutes");
+const organisationRoutes = require("./routes/organisationRoutes");
+const superAdminRoutes = require("./routes/superAdminRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const instructorRoutes = require("./routes/instructorRoutes");
+const instructorApplicationRoutes = require("./routes/instructorApplicationRoutes");
+const contactRoutes = require("./routes/contactRoutes");
+const supportRoutes = require("./routes/supportRoutes");
+const planRoutes = require("./routes/planRoutes");
+const organisationApplicationRoutes = require("./routes/organisationApplicationRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
 
+require("dotenv").config();
 const prisma = require("./prisma");
 
 const app = express();
 
+// Middleware must come before routes
 app.use(cors());
 app.use(express.json());
+
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
+app.use("/api/permissions", permissionRoutes);
 app.use("/api/users", userRoutes);
-
+app.use("/api/organisations", organisationRoutes);
+app.use("/api/super-admin", superAdminRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/instructor", instructorRoutes);
+app.use("/api/instructor-applications", instructorApplicationRoutes);
+app.use("/api/contact", contactRoutes);
+app.use("/api/support", supportRoutes);
+app.use("/api/plans", planRoutes);
+app.use("/api/organisation-applications", organisationApplicationRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 // Backend test
 app.get("/", (req, res) => {

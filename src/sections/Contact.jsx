@@ -1,13 +1,38 @@
 import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import SectionHeading from '../components/SectionHeading.jsx'
+import { apiRequest } from '../services/api.js'
 
 function Contact() {
-  const [submitted, setSubmitted] = useState(false)
+  const [status, setStatus] = useState('idle') // idle | sending | sent | error
+  const [ticketNumber, setTicketNumber] = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    setSubmitted(true)
+    const form = event.currentTarget
+    const data = new FormData(form)
+
+    setStatus('sending')
+    setErrorMessage('')
+
+    try {
+      const result = await apiRequest('/contact', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: data.get('name'),
+          email: data.get('email'),
+          interest: data.get('interest'),
+          message: data.get('message'),
+        }),
+      })
+      setTicketNumber(result.enquiry?.ticketNumber || '')
+      setStatus('sent')
+      form.reset()
+    } catch (error) {
+      setErrorMessage(error.message || 'Unable to send your enquiry right now.')
+      setStatus('error')
+    }
   }
 
   return (
@@ -16,19 +41,23 @@ function Contact() {
         <div className="contact__copy">
           <SectionHeading eyebrow="We’re listening" title={<>A good next step<br />starts with <em>hello.</em></>} description="Tell us what you’re hoping to learn or build. Our team will help you find the right place to begin." />
           <div className="contact__details">
-            <a href="mailto:hello@learnova.example"><span><Icon name="mail" size={19} /></span><div><small>Email us</small><strong>hello@learnova.example</strong></div></a>
+            <a href="mailto:hello@nexora.example"><span><Icon name="mail" size={19} /></span><div><small>Email us</small><strong>hello@nexora.example</strong></div></a>
             <div><span><Icon name="pin" size={19} /></span><div><small>Find us</small><strong>Here for learners everywhere</strong></div></div>
           </div>
           <span className="contact__note">A real person will be happy to help.</span>
         </div>
         <form className="contact-form" onSubmit={handleSubmit}>
           <div className="contact-form__heading"><span>01 — YOUR NOTE</span><span>Usually takes 2 minutes</span></div>
-          {submitted ? (
+          {status === 'sent' ? (
             <div className="form-success" role="status">
               <span><Icon name="check" size={25} /></span>
               <h3>Thanks for reaching out.</h3>
-              <p>This demo form isn’t connected to an inbox yet. Email us at <a href="mailto:hello@learnova.example">hello@learnova.example</a> and we’ll be glad to help.</p>
-              <button className="text-link" type="button" onClick={() => setSubmitted(false)}>Send another message <Icon name="arrow" size={17} /></button>
+              <p>
+                Your enquiry has been received
+                {ticketNumber ? <> — reference <strong>{ticketNumber}</strong></> : null}.
+                Our team will get back to you soon.
+              </p>
+              <button className="text-link" type="button" onClick={() => setStatus('idle')}>Send another message <Icon name="arrow" size={17} /></button>
             </div>
           ) : (
             <>
@@ -46,8 +75,13 @@ function Contact() {
                 <option>Something else</option>
               </select>
               <label htmlFor="contact-message">A little more about it <span>(optional)</span></label>
-              <textarea id="contact-message" name="message" rows="3" placeholder="What are you hoping to explore?" />
-              <button className="button contact-form__submit" type="submit">Send your enquiry <Icon name="arrow" size={18} /></button>
+              <textarea id="contact-message" name="message" rows="3" placeholder="What are you hoping to explore?" required />
+              {status === 'error' && (
+                <p className="sa-form-error" role="alert" style={{ color: '#b42318', fontSize: '13px' }}>{errorMessage}</p>
+              )}
+              <button className="button contact-form__submit" type="submit" disabled={status === 'sending'}>
+                {status === 'sending' ? 'Sending...' : 'Send your enquiry'} <Icon name="arrow" size={18} />
+              </button>
               <p className="contact-form__privacy">By sending this note, you agree to be contacted about your enquiry.</p>
             </>
           )}
