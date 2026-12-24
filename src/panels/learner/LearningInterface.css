@@ -1,0 +1,477 @@
+
+.learning-interface {
+  padding: 28px;
+  color: #302333;
+}
+
+.learning-header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 25px;
+}
+
+.learning-header h2 {
+  color: #493347;
+  margin: 0 0 5px;
+}
+
+.learning-header p {
+  color: #5F535C;
+  margin: 0;
+}
+
+.learning-back-btn {
+  background: #D9C8BD;
+  color: #493347;
+  border: none;
+  padding: 11px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.learning-progress-card {
+  background: #FFFFFF;
+  padding: 22px;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  margin-bottom: 25px;
+}
+
+.learning-progress-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: #493347;
+}
+
+.learning-progress-info strong {
+  font-size: 20px;
+}
+
+.learning-progress-track {
+  height: 10px;
+  background: #EAE2DD;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.learning-progress-fill {
+  height: 100%;
+  background: #C9825B;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.learning-progress-card p {
+  color: #5F535C;
+  font-size: 13px;
+  margin-bottom: 0;
+}
+
+.learning-content-layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.lesson-sidebar,
+.lesson-viewer {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.lesson-sidebar h3,
+.lesson-materials h3 {
+  color: #493347;
+  margin-top: 0;
+}
+
+.lesson-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 10px;
+  margin-bottom: 8px;
+  background: #F7F1EC;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  color: #302333;
+}
+
+.lesson-item.selected {
+  border-color: #C9825B;
+  background: #F1E5DC;
+}
+
+.lesson-number {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  display: grid;
+  place-items: center;
+  background: #493347;
+  color: #FFFFFF;
+  border-radius: 50%;
+}
+
+.lesson-item-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lesson-item-details strong {
+  font-size: 13px;
+}
+
+.lesson-item-details small {
+  color: #5F535C;
+}
+
+.lesson-heading {
+  border-bottom: 1px solid #EAE2DD;
+  padding-bottom: 20px;
+}
+
+.lesson-heading span {
+  color: #C9825B;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lesson-heading h2 {
+  color: #493347;
+  margin: 8px 0;
+}
+
+.lesson-heading p {
+  color: #5F535C;
+}
+
+.lesson-main-content {
+  padding: 24px 0;
+  min-height: 140px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.lesson-materials {
+  border-top: 1px solid #EAE2DD;
+  padding-top: 22px;
+}
+
+.material-item {
+  padding: 14px;
+  background: #F7F1EC;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.material-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.material-item small {
+  color: #5F535C;
+}
+
+.material-item a {
+  color: #493347;
+  font-weight: 600;
+}
+
+.material-video {
+  width: 100%;
+  max-height: 350px;
+  background: #302333;
+  border-radius: 8px;
+}
+
+.lesson-footer {
+  border-top: 1px solid #EAE2DD;
+  padding-top: 20px;
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.complete-lesson-btn,
+.learning-error button {
+  background: #493347;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 22px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.complete-lesson-btn:hover,
+.learning-error button:hover {
+  background: #60465A;
+}
+
+.complete-lesson-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lesson-completed-label {
+  color: #387A55;
+  font-weight: 700;
+}
+
+.learning-empty,
+.lesson-placeholder {
+  color: #5F535C;
+  text-align: center;
+  padding: 25px 10px;
+}
+
+.learning-loading,
+.learning-error {
+  padding: 40px;
+  text-align: center;
+}
+
+.learning-message {
+  color: #A33A3A;
+  background: #FCECEC;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 800px) {
+  .learning-content-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .learning-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .learning-interface {
+    padding: 15px;
+  }
+}
+
+/* PERSONAL LEARNING NOTES */
+
+.personal-notes-section {
+  margin-top: 30px;
+  padding: 28px;
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 14px;
+}
+
+.personal-notes-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.personal-notes-heading h2 {
+  color: #493347;
+  margin-bottom: 6px;
+}
+
+.personal-notes-heading p {
+  color: #5F535C;
+}
+
+.personal-notes-heading > span {
+  background: #F7F1EC;
+  color: #493347;
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.personal-note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #F7F1EC;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 28px;
+}
+
+.personal-note-form h3,
+.personal-notes-list h3 {
+  color: #493347;
+  margin-bottom: 8px;
+}
+
+.personal-note-form label {
+  color: #302333;
+  font-weight: 600;
+}
+
+.personal-note-form input,
+.personal-note-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #D9C8BD;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  color: #302333;
+  background: #FFFFFF;
+  outline: none;
+}
+
+.personal-note-form input:focus,
+.personal-note-form textarea:focus {
+  border-color: #493347;
+}
+
+.personal-note-form textarea {
+  resize: vertical;
+}
+
+.note-form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.note-form-actions button {
+  padding: 11px 20px;
+  border: none;
+  border-radius: 8px;
+  background: #493347;
+  color: #FFFFFF;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note-form-actions button:hover {
+  background: #60465A;
+}
+
+.note-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.note-form-actions .note-cancel-btn {
+  background: #D9C8BD;
+  color: #302333;
+}
+
+.note-error {
+  color: #B42318;
+  font-size: 14px;
+}
+
+.note-success {
+  color: #287A45;
+  font-size: 14px;
+}
+
+.personal-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.notes-empty {
+  padding: 25px;
+  text-align: center;
+  background: #F7F1EC;
+  border-radius: 10px;
+}
+
+.notes-empty h4 {
+  color: #493347;
+  margin-bottom: 8px;
+}
+
+.notes-empty p {
+  color: #5F535C;
+}
+
+.personal-note-card {
+  padding: 20px;
+  border: 1px solid #D9C8BD;
+  border-radius: 10px;
+}
+
+.personal-note-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.personal-note-card-header h4 {
+  color: #493347;
+  margin-bottom: 5px;
+}
+
+.personal-note-card-header small,
+.personal-note-card-header span {
+  color: #5F535C;
+  font-size: 12px;
+}
+
+.personal-note-content {
+  color: #302333;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.personal-note-actions {
+  display: flex;
+  gap: 15px;
+  margin-top: 15px;
+}
+
+.personal-note-actions button {
+  border: none;
+  background: transparent;
+  color: #493347;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.personal-note-actions button:last-child {
+  color: #B42318;
+}
+
+@media (max-width: 600px) {
+  .personal-notes-section {
+    padding: 17px;
+  }
+
+  .personal-notes-heading,
+  .personal-note-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .personal-note-form {
+    padding: 16px;
+  }
+}

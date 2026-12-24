@@ -1,28 +1,94 @@
-const authenticateToken = require("./middleware/authMiddleware");
-const express = require("express");
-const authorizeRoles = require("./middleware/roleMiddleware");
-const cors = require("cors");
-const authRoutes = require("./routes/authRoutes");
-const roleRoutes = require("./routes/roleRoutes");
-const userRoutes = require("./routes/userRoutes");
+
 require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
 
 const prisma = require("./prisma");
 
+const {
+  authenticateToken,
+  authorizeRoles,
+} = require("./middleware/authMiddleware");
+
+const authRoutes = require("./routes/authRoutes");
+const roleRoutes = require("./routes/roleRoutes");
+const userRoutes = require("./routes/userRoutes");
+
+const learnerRoutes = require("./routes/learnerRoutes");
+const studentRoutes = require("./routes/studentRoutes");
+const learnerCourseRoutes = require("./routes/learnerCourseRoutes");
+const learnerEnrolmentRoutes = require("./routes/learnerEnrolmentRoutes");
+const learnerLearningRoutes = require("./routes/learnerLearningRoutes");
+const learnerAssignmentRoutes = require("./routes/learnerAssignmentRoutes");
+const learnerExaminationRoutes = require("./routes/learnerExaminationRoutes");
+const learnerResultRoutes = require("./routes/learnerResultRoutes");
+const learnerCertificateRoutes = require("./routes/learnerCertificateRoutes");
+const learnerNotificationRoutes = require("./routes/learnerNotificationRoutes");
+const learnerPackageRoutes = require("./routes/learnerPackageRoutes");
+const learnerPurchaseRoutes = require("./routes/learnerPurchaseRoutes");
+const learnerWishlistRoutes = require("./routes/learnerWishlistRoutes");
+const courseReviewRoutes = require("./routes/courseReviewRoutes");
+const learnerNoteRoutes = require("./routes/learnerNoteRoutes");
+const studyPlanRoutes = require("./routes/studyPlanRoutes");
+const learnerFeedbackRoutes = require("./routes/learnerFeedbackRoutes");
+const learnerSkillRoutes = require("./routes/learnerSkillRoutes");
+const learnerGoalRoutes = require("./routes/learnerGoalRoutes");
+const learnerNotificationPreferenceRoutes = require("./routes/learnerNotificationPreferenceRoutes");
+const learnerLearningPreferenceRoutes = require("./routes/learnerLearningPreferenceRoutes");
+const learnerPrivacyPreferenceRoutes = require("./routes/learnerPrivacyPreferenceRoutes");
+const learnerContinueLearningRoutes = require("./routes/learnerContinueLearningRoutes");
+const learnerSupportRoutes = require("./routes/learnerSupportRoutes");
+const learnerPaymentHistoryRoutes = require("./routes/learnerPaymentHistoryRoutes");
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Main routes
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/users", userRoutes);
 
-
+// Learner routes
+app.use("/api/learner", learnerRoutes);
+// Student routes
+app.use("/api/student", studentRoutes);
+app.use("/api/learner-courses", learnerCourseRoutes);
+app.use("/api/learner-enrolments", learnerEnrolmentRoutes);
+app.use("/api/learner-learning", learnerLearningRoutes);
+app.use("/api/learner-assignments", learnerAssignmentRoutes);
+app.use("/api/learner-examinations", learnerExaminationRoutes);
+app.use("/api/learner-results", learnerResultRoutes);
+app.use("/api/learner-certificates", learnerCertificateRoutes);
+app.use("/api/learner-notifications", learnerNotificationRoutes);
+app.use("/api/learner-packages", learnerPackageRoutes);
+app.use("/api/learner-purchases", learnerPurchaseRoutes);
+app.use("/api/learner-wishlist", learnerWishlistRoutes);
+app.use("/api/course-reviews", courseReviewRoutes);
+app.use("/api/learner-notes", learnerNoteRoutes);
+app.use("/api/study-plans", studyPlanRoutes);
+app.use("/api/learner-feedback", learnerFeedbackRoutes);
+app.use("/api/learner-skills", learnerSkillRoutes);
+app.use("/api/learner-goals", learnerGoalRoutes);
+app.use("/api/learner-notification-preferences", learnerNotificationPreferenceRoutes);
+app.use("/api/learner-continue-learning", learnerContinueLearningRoutes);
+app.use("/api/learner-support", learnerSupportRoutes);
+app.use("/api/learner-payment-history", learnerPaymentHistoryRoutes);
+app.use(
+  "/api/learner-privacy-preferences",
+  learnerPrivacyPreferenceRoutes
+);
+app.use(
+  "/api/learner-learning-preferences",
+  learnerLearningPreferenceRoutes
+);
 // Backend test
 app.get("/", (req, res) => {
   res.send("NEXORA Backend is running successfully!");
 });
 
+// Admin test
 app.get(
   "/api/admin",
   authenticateToken,
@@ -34,6 +100,7 @@ app.get(
   }
 );
 
+// Protected route
 app.get("/api/protected", authenticateToken, (req, res) => {
   res.json({
     message: "Authentication successful!",

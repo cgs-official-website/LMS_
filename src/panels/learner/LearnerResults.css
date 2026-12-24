@@ -1,0 +1,162 @@
+
+.learner-results {
+  padding: 25px;
+  color: #302333;
+}
+
+.results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  gap: 15px;
+}
+
+.results-header h2 {
+  margin: 0 0 8px;
+  color: #493347;
+}
+
+.results-header p {
+  color: #5F535C;
+  margin: 0;
+}
+
+.results-count {
+  background: #D9C8BD;
+  padding: 9px 15px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.result-card {
+  background: #FFFFFF;
+  padding: 22px;
+  border-radius: 12px;
+  border: 1px solid #D9C8BD;
+  box-shadow: 0 3px 12px rgba(73, 51, 71, 0.06);
+}
+
+.result-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.result-course {
+  color: #C9825B;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.result-status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.result-status.passed {
+  background: #e5f4e8;
+  color: #26723a;
+}
+
+.result-status.failed {
+  background: #fbe8e7;
+  color: #a83232;
+}
+
+.result-card h3 {
+  margin: 18px 0;
+  color: #493347;
+}
+
+.result-marks {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.result-marks div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.result-marks span {
+  font-size: 13px;
+  color: #5F535C;
+}
+
+.result-marks strong {
+  font-size: 18px;
+  color: #493347;
+}
+
+.result-progress {
+  height: 9px;
+  background: #eee5e0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.result-progress-fill {
+  height: 100%;
+  background: #C9825B;
+  border-radius: 10px;
+}
+
+.result-extra {
+  margin-top: 18px;
+  font-size: 13px;
+  color: #5F535C;
+}
+
+.result-empty,
+.results-empty {
+  background: #FFFFFF;
+  padding: 45px 20px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid #D9C8BD;
+}
+
+.results-empty h3 {
+  color: #493347;
+}
+
+.results-empty p {
+  color: #5F535C;
+}
+
+.results-loading {
+  padding: 40px;
+  text-align: center;
+}
+
+.results-error {
+  background: #fbe8e7;
+  color: #a83232;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 600px) {
+  .learner-results {
+    padding: 15px;
+  }
+
+  .results-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

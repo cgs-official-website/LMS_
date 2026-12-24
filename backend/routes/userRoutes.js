@@ -2,22 +2,36 @@ const express = require("express");
 const router = express.Router();
 
 
-const authenticateToken = require("../middleware/authMiddleware");
+const {authenticateToken }= require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
 const {
   getAllUsers,
   getUserById,
   updateUser,
-  deleteUser
+  deleteUser,
+  getMyProfile,
+  updateMyProfile
 } = require("../controllers/userController");
-
 router.get(
   "/",
   authenticateToken,
   authorizeRoles("SUPER_ADMIN"),
   getAllUsers
 );
+// Logged-in user's own profile
+router.get(
+  "/profile",
+  authenticateToken,
+  authorizeRoles("LEARNER"),
+  getMyProfile
+);
 
+router.put(
+  "/profile",
+  authenticateToken,
+  authorizeRoles("LEARNER"),
+  updateMyProfile
+);
 
 router.get(
   "/:id",

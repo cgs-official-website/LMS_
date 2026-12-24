@@ -154,9 +154,82 @@ const deleteUser = async (req, res) => {
   }
 };
 
+// Get logged-in user's profile
+const getMyProfile = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        education: true,
+        skills: true,
+        interests: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Profile retrieved successfully",
+      user,
+    });
+  } catch (error) {
+    console.error("Get profile error:", error);
+    res.status(500).json({
+      message: "Unable to retrieve profile",
+    });
+  }
+};
+
+// Update logged-in user's profile
+const updateMyProfile = async (req, res) => {
+  try {
+    const { phone, education, skills, interests } = req.body;
+
+    const updatedUser = await prisma.user.update({
+      where: { id: req.user.userId },
+      data: {
+        ...(phone !== undefined && { phone: phone.trim() }),
+        ...(education !== undefined && { education: education.trim() }),
+        ...(skills !== undefined && { skills: skills.trim() }),
+        ...(interests !== undefined && { interests: interests.trim() }),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        education: true,
+        skills: true,
+        interests: true,
+      },
+    });
+
+    res.status(200).json({
+      message: "Profile updated successfully",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+    res.status(500).json({
+      message: "Unable to update profile",
+    });
+  }
+};
+
 module.exports = {
   getAllUsers,
   getUserById,
   updateUser,
-  deleteUser
+  deleteUser,
+  getMyProfile,
+  updateMyProfile,
 };

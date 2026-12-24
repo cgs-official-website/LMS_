@@ -1,0 +1,171 @@
+
+.student-notifications-page {
+  padding: 28px;
+  color: #302333;
+}
+
+.notifications-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.notifications-header h1 {
+  color: #493347;
+  font-size: 26px;
+  margin: 0 0 8px;
+}
+
+.notifications-header p {
+  color: #786d76;
+  margin: 0;
+}
+
+.unread-count {
+  background: #f7f1ec;
+  color: #493347;
+  border: 1px solid #d9c8bd;
+  border-radius: 20px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.notification-filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.notification-filters button {
+  border: 1px solid #d9c8bd;
+  background: #fff;
+  color: #493347;
+  padding: 9px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.notification-filters button.active {
+  background: #493347;
+  color: #fff;
+  border-color: #493347;
+}
+
+.student-notification-list {
+  display: grid;
+  gap: 14px;
+}
+
+.student-notification-card {
+  background: #fff;
+  border: 1px solid #e9dfda;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.student-notification-card.unread {
+  border-left: 4px solid #c9825b;
+}
+
+.notification-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notification-title-row h3 {
+  color: #493347;
+  font-size: 16px;
+  margin: 0;
+}
+
+.unread-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #c9825b;
+}
+
+.notification-card-content > p {
+  color: #665b65;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+
+.notification-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  color: #897d86;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
+.notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.notification-actions button {
+  border: none;
+  background: #f7f1ec;
+  color: #493347;
+  padding: 8px 13px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.notification-actions a {
+  color: #a65f3d;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.notification-actions a:hover {
+  text-decoration: underline;
+}
+
+.notifications-empty {
+  text-align: center;
+  padding: 45px 20px;
+  background: #fff;
+  border: 1px dashed #d9c8bd;
+  border-radius: 12px;
+}
+
+.notifications-empty h3 {
+  color: #493347;
+  margin: 0 0 8px;
+}
+
+.notifications-empty p {
+  color: #786d76;
+  margin: 0;
+}
+
+.notification-error {
+  background: #fbe9e7;
+  color: #b23b32;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+}
+
+@media (max-width: 600px) {
+  .student-notifications-page {
+    padding: 16px;
+  }
+
+  .notifications-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
