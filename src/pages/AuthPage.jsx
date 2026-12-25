@@ -57,6 +57,10 @@ function AuthPage({ mode }) {
 
       if (roles.includes('SUPER_ADMIN')) {
         navigate('/super-admin', { replace: true })
+      } else if (roles.includes('TEACHER')) {
+        navigate('/teacher-dashboard', { replace: true })
+      } else if (roles.includes('INSTRUCTOR')) {
+        navigate('/instructor-preview', { replace: true })
       } else if (roles.includes('LEARNER')) {
         navigate('/learner', { replace: true })
       } else {
@@ -74,7 +78,9 @@ function AuthPage({ mode }) {
       <section className="auth-aside">
         <div className="auth-aside__message">
           <span className="eyebrow">Your next chapter starts here</span>
-          <h1>Make space<br />for <em>what’s next.</em></h1>
+          <h1>
+            Make space<br />for <em>what’s next.</em>
+          </h1>
           <p>
             Keep your learning goals, progress, and next steps in one
             thoughtful place.
@@ -86,7 +92,7 @@ function AuthPage({ mode }) {
         </div>
 
         <Link to="/" className="auth-aside__back">
-          <Icon name="arrow" size={16} /> Back to nexora
+          <Icon name="arrow" size={16} /> Back to NEXORA
         </Link>
       </section>
 
@@ -167,7 +173,7 @@ function AuthPage({ mode }) {
           </form>
 
           <p className="auth-switch">
-            {isRegister ? 'Already have an account?' : 'New to nexora?'}{' '}
+            {isRegister ? 'Already have an account?' : 'New to NEXORA?'}{' '}
             <Link to={isRegister ? '/login' : '/register'}>
               {isRegister ? 'Log in' : 'Create an account'}
             </Link>

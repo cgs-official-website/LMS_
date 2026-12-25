@@ -1,8 +1,12 @@
 
-const authenticateToken = require("./middleware/authMiddleware");
+require("dotenv").config();
+
 const express = require("express");
-const authorizeRoles = require("./middleware/roleMiddleware");
 const cors = require("cors");
+
+const authenticateToken = require("./middleware/authMiddleware");
+const authorizeRoles = require("./middleware/roleMiddleware");
+const prisma = require("./prisma");
 
 const authRoutes = require("./routes/authRoutes");
 const roleRoutes = require("./routes/roleRoutes");
@@ -19,12 +23,12 @@ const planRoutes = require("./routes/planRoutes");
 const organisationApplicationRoutes = require("./routes/organisationApplicationRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 
-require("dotenv").config();
-const prisma = require("./prisma");
+// Teacher portal
+const teacherRoutes = require("./routes/teacherRoutes");
 
 const app = express();
 
-// Middleware must come before routes
+// Middleware
 app.use(cors());
 app.use(express.json());
 
@@ -43,6 +47,7 @@ app.use("/api/support", supportRoutes);
 app.use("/api/plans", planRoutes);
 app.use("/api/organisation-applications", organisationApplicationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/teacher", teacherRoutes);
 
 // Backend test
 app.get("/", (req, res) => {

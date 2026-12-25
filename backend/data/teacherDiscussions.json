@@ -1,0 +1,24 @@
+{
+  "40806116-0a0a-4fad-bc83-9b92912c6f9a": [
+    {
+      "id": 1,
+      "student": "Arun Kumar",
+      "course": "React Fundamentals",
+      "subject": "Doubt about React Components",
+      "message": "Can you explain functional components again?",
+      "date": "2026-12-15",
+      "replies": []
+    },
+    {
+      "id": 2,
+      "student": "Priya Sharma",
+      "course": "JavaScript Basics",
+      "subject": "Assignment Clarification",
+      "message": "Should we include examples in the assignment?",
+      "date": "2026-12-16",
+      "replies": [
+        "yes u can"
+      ]
+    }
+  ]
+}
