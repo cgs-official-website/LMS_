@@ -305,7 +305,14 @@ const listNotifications = async (req, res) => {
       include: {
         organisation: { select: { id: true, name: true } },
         createdBy: { select: { id: true, name: true } },
-        recipients: { select: { id: true, userId: true, readAt: true } },
+        recipients: {
+          select: {
+            id: true,
+            userId: true,
+            readAt: true,
+            user: { select: { id: true, name: true, email: true } },
+          },
+        },
         replies: { include: { sender: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
       },
       orderBy: { createdAt: "desc" },
@@ -401,11 +408,95 @@ const markNotificationRead = async (req, res) => {
   }
 };
 
+// Inbox for the authenticated user: only notifications they are a recipient
+// of, with the full reply thread and their own read state.
+const listMyNotifications = async (req, res) => {
+  try {
+    const recipients = await prisma.notificationRecipient.findMany({
+      where: { userId: req.user.userId },
+      include: {
+        notification: {
+          include: {
+            createdBy: { select: { id: true, name: true } },
+            replies: {
+              include: { sender: { select: { id: true, name: true } } },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const notifications = recipients.map((recipient) => ({
+      ...recipient.notification,
+      readAt: recipient.readAt,
+      isRead: Boolean(recipient.readAt),
+    }));
+    const unreadCount = notifications.filter((item) => !item.isRead).length;
+    return res.json({ notifications, unreadCount });
+  } catch (error) {
+    return fail(res, error, "Failed to fetch notifications");
+  }
+};
+
+// SUPER_ADMIN view of one user's communication history: every notification
+// they received plus anything they created, with full reply threads.
+const getUserCommunication = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isActive: true,
+        createdAt: true,
+        roles: { select: { role: true } },
+        memberships: {
+          select: {
+            status: true,
+            organisation: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+    if (!user) return res.status(404).json({ message: "User not found" });
+    const notifications = await prisma.notification.findMany({
+      where: {
+        OR: [{ recipients: { some: { userId: user.id } } }, { createdById: user.id }],
+      },
+      include: {
+        createdBy: { select: { id: true, name: true, email: true } },
+        organisation: { select: { id: true, name: true } },
+        recipients: {
+          select: {
+            userId: true,
+            readAt: true,
+            user: { select: { id: true, name: true, email: true } },
+          },
+        },
+        replies: {
+          include: { sender: { select: { id: true, name: true } } },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return res.json({ user, notifications });
+  } catch (error) {
+    return fail(res, error, "Failed to fetch user communication history");
+  }
+};
+
 const replyToNotification = async (req, res) => {
   if (!text(req.body?.message)) return res.status(400).json({ message: "message is required" });
   try {
-    const reply = await prisma.$transaction(async (tx) => {
-      const notification = await tx.notification.findUnique({ where: { id: req.params.id }, select: { id: true, createdById: true } });
+    const outcome = await prisma.$transaction(async (tx) => {
+      const notification = await tx.notification.findUnique({
+        where: { id: req.params.id },
+        select: { id: true, createdById: true, targetType: true, category: true, title: true },
+      });
       if (!notification) {
         const error = new Error("Notification not found");
         error.code = "P2025";
@@ -424,9 +515,21 @@ const replyToNotification = async (req, res) => {
         error.code = "NOT_PARTICIPANT";
         throw error;
       }
+      const sender = await tx.user.findUnique({
+        where: { id: req.user.userId },
+        select: { name: true, email: true },
+      });
       const created = await tx.notificationReply.create({
         data: { notificationId: notification.id, senderId: req.user.userId, message: req.body.message.trim() },
       });
+      // An admin reply is new content for every recipient — reset their read
+      // markers so the thread shows as unread in their inbox.
+      if (isAdmin) {
+        await tx.notificationRecipient.updateMany({
+          where: { notificationId: notification.id, readAt: { not: null } },
+          data: { readAt: null },
+        });
+      }
       await tx.auditLog.create({
         data: {
           actorId: req.user.userId,
@@ -437,9 +540,20 @@ const replyToNotification = async (req, res) => {
           ipAddress: req.ip,
         },
       });
-      return created;
+      return { reply: created, notification, isAdmin, senderName: sender?.name || sender?.email || "A user" };
     });
-    return res.status(201).json({ message: "Notification reply added", reply });
+
+    // A non-admin reply on a direct (USER-targeted) conversation alerts every
+    // Super Admin so the reply surfaces as an unread notification.
+    if (!outcome.isAdmin && outcome.notification.targetType === "USER") {
+      await notifySuperAdmins({
+        title: "New reply from a user",
+        message: `${outcome.senderName} replied to "${outcome.notification.title}": ${req.body.message.trim().slice(0, 140)}`,
+        category: outcome.notification.category || "PLATFORM",
+      });
+    }
+
+    return res.status(201).json({ message: "Notification reply added", reply: outcome.reply });
   } catch (error) {
     if (error.code === "P2025") return res.status(404).json({ message: "Notification not found" });
     if (error.code === "NOT_PARTICIPANT") return res.status(403).json({ message: error.message });
@@ -585,6 +699,84 @@ const recordEmailDeliveryAttempt = async (req, res) => {
   }
 };
 
+// Resolves the organisation/instructor application referenced by a
+// notification so the Notification Centre can offer review actions.
+// Application notifications embed the application reference in the message
+// (organisation number / applicant email); other notifications return null.
+const getNotificationApplication = async (req, res) => {
+  try {
+    const notification = await prisma.notification.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, category: true, message: true, title: true, createdAt: true },
+    });
+    if (!notification) return res.status(404).json({ message: "Notification not found" });
+
+    if (notification.category === "ORGANISATION") {
+      const match = notification.message.match(/\b(OA-[0-9A-Za-z-]+)\b/) || notification.message.match(/application\s+([A-Za-z0-9-]+)/i);
+      if (!match) return res.json({ application: null });
+      const application = await prisma.organisationApplication.findUnique({
+        where: { applicationNumber: match[1] },
+        select: {
+          id: true, applicationNumber: true, organisationName: true, contactName: true,
+          email: true, organisationType: true, status: true, rejectionReason: true,
+          createdAt: true, reviewedAt: true,
+          plan: { select: { id: true, name: true } },
+        },
+      });
+      if (!application) return res.json({ application: null });
+      return res.json({
+        application: {
+          kind: "ORGANISATION",
+          id: application.id,
+          reference: application.applicationNumber,
+          name: application.organisationName,
+          contactName: application.contactName,
+          email: application.email,
+          organisationType: application.organisationType,
+          planName: application.plan?.name || null,
+          status: application.status,
+          rejectionReason: application.rejectionReason,
+          submittedAt: application.createdAt,
+          reviewedAt: application.reviewedAt,
+        },
+      });
+    }
+
+    if (notification.category === "INSTRUCTOR") {
+      const match = notification.message.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      if (!match) return res.json({ application: null });
+      const application = await prisma.instructorApplication.findFirst({
+        where: { email: match[0].toLowerCase() },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true, name: true, email: true, areaOfExpertise: true, status: true,
+          rejectionReason: true, createdAt: true, reviewedAt: true,
+        },
+      });
+      if (!application) return res.json({ application: null });
+      return res.json({
+        application: {
+          kind: "INSTRUCTOR",
+          id: application.id,
+          reference: application.email,
+          name: application.name,
+          contactName: application.name,
+          email: application.email,
+          areaOfExpertise: application.areaOfExpertise,
+          status: application.status,
+          rejectionReason: application.rejectionReason,
+          submittedAt: application.createdAt,
+          reviewedAt: application.reviewedAt,
+        },
+      });
+    }
+
+    return res.json({ application: null });
+  } catch (error) {
+    return fail(res, error, "Failed to resolve notification application");
+  }
+};
+
 module.exports = {
   listSupportTickets,
   createSupportTicket,
@@ -594,6 +786,9 @@ module.exports = {
   updateSupportTicket,
   replyToSupportTicket,
   listNotifications,
+  listMyNotifications,
+  getUserCommunication,
+  getNotificationApplication,
   createNotification,
   markNotificationRead,
   replyToNotification,

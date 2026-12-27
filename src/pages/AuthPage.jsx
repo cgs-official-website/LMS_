@@ -61,6 +61,8 @@ function AuthPage({ mode }) {
         navigate('/teacher-dashboard', { replace: true })
       } else if (roles.includes('INSTRUCTOR')) {
         navigate('/instructor-preview', { replace: true })
+      } else if (roles.includes('ORGANISATION_ADMIN')) {
+        navigate('/organisation-admin', { replace: true })
       } else if (roles.includes('LEARNER')) {
         navigate('/learner', { replace: true })
       } else {
@@ -147,12 +149,9 @@ function AuthPage({ mode }) {
             />
 
             {!isRegister && (
-              <a
-                className="auth-form__forgot"
-                href="mailto:hello@nexora.example?subject=Password%20help"
-              >
-                Need help signing in?
-              </a>
+              <Link className="auth-form__forgot" to="/forgot-password">
+                Forgot your password?
+              </Link>
             )}
 
             {error && <p role="alert">{error}</p>}

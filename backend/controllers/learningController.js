@@ -1,5 +1,6 @@
 const prisma = require("../prisma");
 const { auditedTransaction } = require("../utils/adminAudit");
+const { sendTriggeredTemplateEmail } = require("../services/emailService");
 
 const fail = (res, error, message) => {
   console.error(message, error);
@@ -198,6 +199,24 @@ const reviewCourse = async (req, res) => {
         after: { status, rejectionReason: status === "REJECTED" ? rejectionReason.trim() : null },
       };
     });
+
+    const courseEmailTrigger = {
+      APPROVED: "INSTRUCTOR_COURSE_APPROVED",
+      REJECTED: "INSTRUCTOR_COURSE_REJECTED",
+      PUBLISHED: "INSTRUCTOR_COURSE_PUBLISHED",
+    }[status];
+    if (courseEmailTrigger && course.instructor?.email) {
+      await sendTriggeredTemplateEmail({
+        trigger: courseEmailTrigger,
+        recipientEmail: course.instructor.email,
+        variables: {
+          name: course.instructor.name,
+          courseName: course.title,
+          rejectionReason: status === "REJECTED" ? rejectionReason.trim() : "",
+        },
+      });
+    }
+
     return res.json({ message: `Course ${status.toLowerCase()}`, course });
   } catch (error) {
     if (error.code === "P2025") return res.status(404).json({ message: "Course not found" });
@@ -446,8 +465,131 @@ const gradeAssessmentAttempt = async (req, res) => {
   }
 };
 
+// Public catalogue: only PUBLISHED courses are ever exposed. Instructor
+// drafts, submitted or rejected courses stay invisible to the public.
+const publicCourseSelect = {
+  id: true,
+  title: true,
+  description: true,
+  category: true,
+  level: true,
+  durationWeeks: true,
+  price: true,
+  currency: true,
+  individualPurchaseEnabled: true,
+  createdAt: true,
+  instructor: { select: { id: true, name: true } },
+};
+
+const listPublicCourses = async (req, res) => {
+  try {
+    const courses = await prisma.course.findMany({
+      where: { status: "PUBLISHED" },
+      select: publicCourseSelect,
+      orderBy: { createdAt: "desc" },
+    });
+    return res.json({ courses });
+  } catch (error) {
+    return fail(res, error, "Failed to fetch courses");
+  }
+};
+
+const getPublicCourse = async (req, res) => {
+  try {
+    const course = await prisma.course.findFirst({
+      where: { id: req.params.id, status: "PUBLISHED" },
+      select: publicCourseSelect,
+    });
+    if (!course) return res.status(404).json({ message: "Course not found" });
+    return res.json({ course });
+  } catch (error) {
+    return fail(res, error, "Failed to fetch course");
+  }
+};
+
+// Learner-initiated individual course purchase. Creates a PENDING purchase
+// and a PENDING payment record; access is only granted after a Super Admin
+// records a verified SUCCEEDED payment for the purchase.
+const purchaseCourse = async (req, res) => {
+  try {
+    const course = await prisma.course.findFirst({
+      where: { id: req.params.id, status: "PUBLISHED" },
+      select: { id: true, title: true, price: true, currency: true, individualPurchaseEnabled: true },
+    });
+    if (!course) return res.status(404).json({ message: "Course not found" });
+    if (!course.individualPurchaseEnabled || course.price == null || Number(course.price) <= 0) {
+      return res.status(400).json({ message: "This course is not available for individual purchase" });
+    }
+
+    const existing = await prisma.coursePurchase.findFirst({
+      where: { learnerId: req.user.userId, courseId: course.id, status: { in: ["PENDING", "PAID"] } },
+      orderBy: { createdAt: "desc" },
+      include: {
+        payments: { where: { status: "SUCCEEDED" }, select: { id: true } },
+      },
+    });
+    if (existing?.status === "PAID" || existing?.payments?.length) {
+      return res.status(409).json({ message: "You already have access to this course" });
+    }
+    if (existing) {
+      return res.status(200).json({ message: "Purchase already pending verification", purchase: existing });
+    }
+
+    const amount = Number(course.price);
+    const purchase = await prisma.$transaction(async (tx) => {
+      const created = await tx.coursePurchase.create({
+        data: {
+          learnerId: req.user.userId,
+          courseId: course.id,
+          amount,
+          currency: course.currency || "INR",
+          status: "PENDING",
+        },
+      });
+      await tx.paymentTransaction.create({
+        data: {
+          type: "INDIVIDUAL_COURSE_PURCHASE",
+          status: "PENDING",
+          amount,
+          currency: course.currency || "INR",
+          userId: req.user.userId,
+          coursePurchaseId: created.id,
+        },
+      });
+      return created;
+    });
+
+    return res.status(201).json({
+      message: "Purchase recorded. Course access is activated once the payment is verified.",
+      purchase,
+    });
+  } catch (error) {
+    return fail(res, error, "Failed to start course purchase");
+  }
+};
+
+const listMyPurchases = async (req, res) => {
+  try {
+    const purchases = await prisma.coursePurchase.findMany({
+      where: { learnerId: req.user.userId },
+      include: {
+        course: { select: { id: true, title: true, category: true, status: true } },
+        payments: { select: { id: true, status: true, amount: true, providerReference: true, createdAt: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return res.json({ purchases });
+  } catch (error) {
+    return fail(res, error, "Failed to fetch purchases");
+  }
+};
+
 module.exports = {
   listCourses,
+  listPublicCourses,
+  getPublicCourse,
+  purchaseCourse,
+  listMyPurchases,
   createCourse,
   updateCourse,
   reviewCourse,

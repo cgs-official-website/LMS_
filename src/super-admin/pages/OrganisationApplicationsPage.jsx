@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Modal, PageHeader, StatusBadge, Toast } from '../components/UI.jsx'
 import { apiRequest } from '../../services/api.js'
 
@@ -17,6 +18,7 @@ const STATUS_LABEL = {
 }
 
 export default function OrganisationApplicationsPage() {
+  const [searchParams] = useSearchParams()
   const [applications, setApplications] = useState([])
   const [plans, setPlans] = useState([])
   const [filter, setFilter] = useState('All')
@@ -38,7 +40,11 @@ export default function OrganisationApplicationsPage() {
       setLoading(true)
       setError('')
       const data = await apiRequest('/super-admin/organisation-applications')
-      setApplications(data.applications || [])
+      const records = data.applications || []
+      setApplications(records)
+      const targetId = searchParams.get('application')
+      const target = targetId && records.find((application) => application.id === targetId)
+      if (target) openDetails(target)
     } catch (requestError) {
       setError(requestError.message || 'Unable to load organisation applications')
     } finally {

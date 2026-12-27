@@ -20,6 +20,7 @@ const instructorApplicationRoutes = require("./routes/instructorApplicationRoute
 const contactRoutes = require("./routes/contactRoutes");
 const supportRoutes = require("./routes/supportRoutes");
 const planRoutes = require("./routes/planRoutes");
+const courseRoutes = require("./routes/courseRoutes");
 const organisationApplicationRoutes = require("./routes/organisationApplicationRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 
@@ -45,6 +46,7 @@ app.use("/api/instructor-applications", instructorApplicationRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/plans", planRoutes);
+app.use("/api/courses", courseRoutes);
 app.use("/api/organisation-applications", organisationApplicationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/teacher", teacherRoutes);
@@ -91,4 +93,5 @@ const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log(`NEXORA Backend running on port ${PORT}`);
+  require("./services/subscriptionLifecycle").startSubscriptionLifecycleScheduler();
 });

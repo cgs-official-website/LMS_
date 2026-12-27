@@ -1,5 +1,7 @@
 
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import Icon from "../components/Icon.jsx";
 import { apiRequest } from "../services/api.js";
 export default function InstructorApplicationPage() {
 
@@ -85,6 +87,21 @@ export default function InstructorApplicationPage() {
       }}
     >
       <div style={{ maxWidth: "760px", margin: "0 auto" }}>
+        <Link
+          to="/"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            marginBottom: "22px",
+            color: "#705b6d",
+            fontSize: "13px",
+            fontWeight: 600,
+            textDecoration: "none",
+          }}
+        >
+          <Icon name="arrow" size={16} /> Back to NEXORA
+        </Link>
         <div style={{ textAlign: "center", marginBottom: "30px" }}>
           <h1 style={{ color: "#493347", fontSize: "32px" }}>
             Become a NEXORA Instructor

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Modal, PageHeader, StatCard, StatusBadge, Toast } from '../components/UI.jsx'
 import { apiRequest } from '../../services/api.js'
 
@@ -31,6 +32,7 @@ function latestPublishingFee(course) {
 }
 
 export default function InstructorManagementPage() {
+  const [searchParams] = useSearchParams()
   const [instructors, setInstructors] = useState([])
   const [courses, setCourses] = useState([])
   const [applications, setApplications] = useState([])
@@ -62,7 +64,16 @@ export default function InstructorManagementPage() {
       setInstructors(instructorData.instructors || [])
       setCourses(courseData.courses || [])
       setRevenue({ allocations: revenueData.allocations || [], payouts: revenueData.payouts || [] })
-      setApplications(applicationData.applications || [])
+      const applicationRecords = applicationData.applications || []
+      setApplications(applicationRecords)
+      const targetId = searchParams.get('application')
+      const target = targetId && applicationRecords.find((application) => application.id === targetId)
+      if (target) {
+        setActiveTab('applications')
+        setSelected({ ...target, kind: 'application' })
+        setRejectReason('')
+        setPaymentRef('')
+      }
       setOnboardingFee(feeData.onboardingFee ?? null)
     } catch (requestError) {
       setError(requestError.message || 'Unable to load instructor management data')

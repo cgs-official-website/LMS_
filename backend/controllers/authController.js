@@ -1,10 +1,12 @@
 
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const prisma = require("../prisma");
 const bcrypt = require("bcryptjs");
 const {
   sendTriggeredTemplateEmail,
 } = require("../services/emailService");
+const { notifySuperAdmins } = require("../services/platformNotifications");
 
 // Register a new user
 const register = async (req, res) => {
@@ -60,6 +62,13 @@ const register = async (req, res) => {
       variables: {
         name: user.name,
       },
+    });
+
+    // Informational only — learner registration is not an approval workflow.
+    await notifySuperAdmins({
+      title: "New Learner Registered",
+      message: `${user.name} (${user.email}) registered as an individual learner on ${new Date().toLocaleDateString("en-IN")}. User ID: ${user.id}.`,
+      category: "LEARNER",
     });
 
     return res.status(201).json({
@@ -404,4 +413,164 @@ const activateOrganisationAdmin = async (req, res) => {
   }
 };
 
-module.exports = { register, login, activateInstructorAccount, activateOrganisationAdmin };
+// Public: request a password reset link. The response is identical whether or
+// not the email belongs to an account, so the endpoint cannot be used to
+// enumerate users. The signed token is single-use and superseded by any newer
+// reset request (same nonce pattern as the activation links).
+const forgotPassword = async (req, res) => {
+  const genericResponse = {
+    message: "If an account exists for that email, a password reset link has been sent.",
+  };
+  try {
+    const { email } = req.body || {};
+    if (typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      select: { id: true, name: true, email: true, isActive: true },
+    });
+
+    if (user?.isActive) {
+      const nonce = crypto.randomBytes(32).toString("hex");
+      const token = jwt.sign(
+        { purpose: "password_reset", userId: user.id, nonce },
+        process.env.JWT_SECRET,
+        { expiresIn: "1h" }
+      );
+      const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+
+      await prisma.auditLog.create({
+        data: {
+          action: "PASSWORD_RESET_LINK_ISSUED",
+          resourceType: "User",
+          resourceId: user.id,
+          targetUserId: user.id,
+          after: { nonce },
+          ipAddress: req.ip,
+        },
+      });
+
+      await sendTriggeredTemplateEmail({
+        trigger: "PASSWORD_RESET",
+        recipientEmail: user.email,
+        variables: {
+          name: user.name,
+          resetLink: `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`,
+        },
+      });
+    }
+
+    return res.json(genericResponse);
+  } catch (error) {
+    console.error("Password reset request error:", error);
+    return res.status(500).json({ message: "Could not process the reset request" });
+  }
+};
+
+// Public: complete a password reset using the signed, single-use token.
+const resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body || {};
+
+    if (typeof token !== "string" || !token.trim()) {
+      return res.status(400).json({ message: "Reset token is required" });
+    }
+    if (
+      typeof password !== "string" ||
+      password.length < 8 ||
+      password.length > 128
+    ) {
+      return res.status(400).json({
+        message: "Password must be between 8 and 128 characters",
+      });
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      return res.status(400).json({
+        message: "This reset link is invalid or has expired",
+      });
+    }
+
+    if (payload.purpose !== "password_reset" || !payload.userId || !payload.nonce) {
+      return res.status(400).json({ message: "Invalid reset token" });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { id: true, name: true, email: true, isActive: true },
+    });
+    if (!user || !user.isActive) {
+      return res.status(400).json({ message: "This account cannot be reset with this link" });
+    }
+
+    const latestLink = await prisma.auditLog.findFirst({
+      where: {
+        action: "PASSWORD_RESET_LINK_ISSUED",
+        resourceType: "User",
+        resourceId: user.id,
+      },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, after: true },
+    });
+    if (latestLink?.after?.nonce !== payload.nonce) {
+      return res.status(400).json({
+        message: "This reset link has been superseded. Request a new one.",
+      });
+    }
+
+    const completedReset = await prisma.auditLog.findFirst({
+      where: {
+        action: "PASSWORD_RESET_COMPLETED",
+        resourceType: "User",
+        resourceId: user.id,
+        createdAt: { gt: latestLink.createdAt },
+      },
+      select: { id: true },
+    });
+    if (completedReset) {
+      return res.status(400).json({
+        message: "This reset link has already been used. Request a new one.",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { password: hashedPassword } });
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "PASSWORD_RESET_COMPLETED",
+          resourceType: "User",
+          resourceId: user.id,
+          targetUserId: user.id,
+          ipAddress: req.ip,
+        },
+      });
+    });
+
+    await sendTriggeredTemplateEmail({
+      trigger: "ACCOUNT_PASSWORD_CHANGED",
+      recipientEmail: user.email,
+      variables: { name: user.name },
+    });
+
+    return res.json({ message: "Password updated. You can now sign in." });
+  } catch (error) {
+    console.error("Password reset error:", error);
+    return res.status(500).json({ message: "Password reset failed" });
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  activateInstructorAccount,
+  activateOrganisationAdmin,
+  forgotPassword,
+  resetPassword,
+};

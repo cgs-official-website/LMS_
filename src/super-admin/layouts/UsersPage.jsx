@@ -78,6 +78,14 @@ function UsersPage() {
   const [roleToAssign, setRoleToAssign] = useState('LEARNER')
   const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', role: 'LEARNER', organisationId: '' })
   const [toast, setToast] = useState('')
+  const [messageUser, setMessageUser] = useState(null)
+  const [commData, setCommData] = useState(null)
+  const [commLoading, setCommLoading] = useState(false)
+  const [commError, setCommError] = useState('')
+  const [newTitle, setNewTitle] = useState('')
+  const [newBody, setNewBody] = useState('')
+  const [openThreadId, setOpenThreadId] = useState(null)
+  const [threadReply, setThreadReply] = useState('')
 
   async function loadUsers() {
     try {
@@ -228,6 +236,87 @@ function UsersPage() {
         || organisationName === organisationFilter)
   })
 
+  async function openMessages(user) {
+    setMessageUser(user)
+    setCommData(null)
+    setCommError('')
+    setOpenThreadId(null)
+    setNewTitle('')
+    setNewBody('')
+    setCommLoading(true)
+    try {
+      const data = await apiRequest(`/super-admin/users/${user.id}/communication`)
+      setCommData(data)
+    } catch (err) {
+      setCommError(err.message || 'Unable to load communication history')
+    } finally {
+      setCommLoading(false)
+    }
+  }
+
+  async function refreshCommunication() {
+    if (!messageUser) return
+    try {
+      const data = await apiRequest(`/super-admin/users/${messageUser.id}/communication`)
+      setCommData(data)
+    } catch (err) {
+      setCommError(err.message || 'Unable to refresh communication history')
+    }
+  }
+
+  async function sendUserMessage(event) {
+    event.preventDefault()
+    if (!messageUser || !newTitle.trim() || !newBody.trim()) return
+    try {
+      setSaving(true)
+      setCommError('')
+      await apiRequest('/super-admin/notifications', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          message: newBody.trim(),
+          category: 'SUPPORT',
+          targetType: 'USER',
+          userId: messageUser.id,
+        }),
+      })
+      setNewTitle('')
+      setNewBody('')
+      setToast(`Message sent to ${messageUser.name}.`)
+      await refreshCommunication()
+    } catch (err) {
+      setCommError(err.message || 'Unable to send message')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function sendThreadReply(event, notificationId) {
+    event.preventDefault()
+    if (!threadReply.trim()) return
+    try {
+      setSaving(true)
+      setCommError('')
+      await apiRequest(`/notifications/${notificationId}/replies`, {
+        method: 'POST',
+        body: JSON.stringify({ message: threadReply.trim() }),
+      })
+      setThreadReply('')
+      setToast('Reply sent.')
+      await refreshCommunication()
+    } catch (err) {
+      setCommError(err.message || 'Unable to send reply')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const awaitingAdminReply = (notification) => {
+    const replies = notification.replies || []
+    if (!replies.length) return false
+    return replies[replies.length - 1].sender?.id === messageUser?.id
+  }
+
   async function assignRole() {
     if (!selectedUser || !isManagedUser(selectedUser) || !roleToAssign) return
     if (roleToAssign === 'ORGANISATION_ADMIN') {
@@ -347,6 +436,13 @@ function UsersPage() {
                         onClick={() => openUser(user)}
                       >
                         View
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="sa-view-button"
+                        onClick={() => openMessages(user)}
+                      >
+                        Message
                       </button>{' '}
                       <button
                         type="button"
@@ -668,6 +764,105 @@ function UsersPage() {
                 {deleting ? 'Deleting...' : 'Yes, Delete'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Direct message + conversation history modal */}
+      {messageUser && (
+        <div className="sa-modal-overlay">
+          <div className="sa-org-modal sa-message-modal" role="dialog" aria-modal="true" aria-labelledby="message-modal-title">
+            <div className="sa-org-modal-header">
+              <div>
+                <p className="sa-eyebrow">DIRECT MESSAGE</p>
+                <h2 id="message-modal-title">{messageUser.name}</h2>
+                <p>{messageUser.email} · {getUserRoles(messageUser).map(formatRole).join(', ') || 'No role'} · {getOrganisationDisplay(messageUser)}</p>
+              </div>
+              <button type="button" className="sa-modal-close" onClick={() => setMessageUser(null)} aria-label="Close">×</button>
+            </div>
+
+            {commError && <p className="sa-form-error" role="alert">{commError}</p>}
+            {commLoading && <p>Loading conversation history...</p>}
+
+            {!commLoading && commData && (
+              <>
+                <form className="sa-org-form" onSubmit={sendUserMessage}>
+                  <label>
+                    New message title
+                    <input
+                      value={newTitle}
+                      onChange={(event) => setNewTitle(event.target.value)}
+                      required
+                      maxLength={100}
+                      placeholder="e.g. Update about your enrolment"
+                    />
+                  </label>
+                  <label>
+                    Message
+                    <textarea
+                      rows={3}
+                      value={newBody}
+                      onChange={(event) => setNewBody(event.target.value)}
+                      required
+                      maxLength={2000}
+                      placeholder="Write a message to this user..."
+                    />
+                  </label>
+                  <div className="sa-org-modal-actions">
+                    <button type="submit" className="sa-primary-button" disabled={saving || !newTitle.trim() || !newBody.trim()}>
+                      {saving ? 'Sending...' : 'Send Message'}
+                    </button>
+                  </div>
+                </form>
+
+                <h3 className="sa-message-history-heading">Conversation history</h3>
+                {(commData.notifications || []).length === 0 && <p>No previous messages with this user.</p>}
+                <div className="sa-message-threads">
+                  {(commData.notifications || []).map((notification) => {
+                    const open = openThreadId === notification.id
+                    return (
+                      <article key={notification.id} className="sa-message-thread">
+                        <button
+                          type="button"
+                          className="sa-message-thread-toggle"
+                          onClick={() => { setOpenThreadId(open ? null : notification.id); setThreadReply('') }}
+                        >
+                          <strong>{notification.title}</strong>
+                          <span>
+                            {awaitingAdminReply(notification) && <em className="sa-message-awaiting">Awaiting your reply</em>}
+                            {(notification.replies?.length || 0)} repl{(notification.replies?.length || 0) === 1 ? 'y' : 'ies'} ·{' '}
+                            {new Date(notification.createdAt).toLocaleDateString()}
+                          </span>
+                        </button>
+                        {open && (
+                          <div className="sa-message-thread-body">
+                            <p className="sa-message-thread-original">{notification.message}</p>
+                            {(notification.replies || []).map((replyItem) => (
+                              <p key={replyItem.id} className="sa-message-thread-reply">
+                                <strong>{replyItem.sender?.name || 'User'}:</strong> {replyItem.message}
+                                <time>{new Date(replyItem.createdAt).toLocaleString()}</time>
+                              </p>
+                            ))}
+                            <form className="sa-message-reply-form" onSubmit={(event) => sendThreadReply(event, notification.id)}>
+                              <input
+                                value={open ? threadReply : ''}
+                                onChange={(event) => setThreadReply(event.target.value)}
+                                required
+                                maxLength={2000}
+                                placeholder="Reply to this conversation..."
+                              />
+                              <button type="submit" className="sa-primary-button" disabled={saving || !threadReply.trim()}>
+                                {saving ? 'Sending...' : 'Reply'}
+                              </button>
+                            </form>
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

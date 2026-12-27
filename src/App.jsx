@@ -1,6 +1,6 @@
 
 import { useLayoutEffect } from 'react'
-import { Route, Routes, useLocation, Link, Outlet } from 'react-router-dom'
+import { Route, Routes, useLocation, Link, Outlet, Navigate } from 'react-router-dom'
 
 import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
@@ -12,10 +12,14 @@ import CourseDetailPage from './pages/CourseDetailPage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
+import PricingPage from './pages/PricingPage.jsx'
 import InstructorApplicationPage from './pages/InstructorApplicationPage.jsx'
 import InstructorActivationPage from './pages/InstructorActivationPage.jsx'
 import OrganisationApplicationPage from './pages/OrganisationApplicationPage.jsx'
 import OrganisationAdminActivationPage from './pages/OrganisationAdminActivationPage.jsx'
+import MessagesPage from './pages/MessagesPage.jsx'
 
 import SuperAdminLayout from './super-admin/layouts/SuperAdminLayout.jsx'
 import DashboardPage from './super-admin/pages/DashboardPage.jsx'
@@ -105,6 +109,30 @@ function ScrollToRoute() {
   return null
 }
 
+function getStoredUser() {
+  try {
+    const stored = localStorage.getItem('nexora_user')
+    return stored ? JSON.parse(stored) : null
+  } catch {
+    return null
+  }
+}
+
+const ROLE_DASHBOARDS = [
+  ['SUPER_ADMIN', '/super-admin'],
+  ['INSTRUCTOR', '/instructor-preview'],
+  ['TEACHER', '/teacher-dashboard'],
+  ['ORGANISATION_ADMIN', '/organisation-admin'],
+  ['LEARNER', '/learner'],
+]
+
+function RoleHome() {
+  const user = getStoredUser()
+  const roles = Array.isArray(user?.roles) ? user.roles : []
+  const dashboard = ROLE_DASHBOARDS.find(([role]) => roles.includes(role))
+  return dashboard ? <Navigate to={dashboard[1]} replace /> : <HomePage />
+}
+
 function LearnerPanelPending() {
   return (
     <section className="section">
@@ -113,9 +141,14 @@ function LearnerPanelPending() {
         <p>
           The Learner Panel is being connected. Please check back soon.
         </p>
-        <Link className="button" to="/courses">
-          Explore courses
-        </Link>
+        <p>
+          <Link className="button" to="/messages">
+            Open Messages
+          </Link>{' '}
+          <Link className="button button--ghost" to="/courses">
+            Explore courses
+          </Link>
+        </p>
       </div>
     </section>
   )
@@ -138,8 +171,9 @@ function App() {
       <Routes>
         {/* Public website and application pages */}
         <Route element={<PublicLayout />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<RoleHome />} />
           <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route
             path="/courses/:courseSlug"
             element={<CourseDetailPage />}
@@ -147,8 +181,18 @@ function App() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           <Route path="/learner" element={<LearnerPanelPending />} />
+          <Route path="/organisation-admin" element={<LearnerPanelPending />} />
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={['LEARNER', 'INSTRUCTOR', 'ORGANISATION_ADMIN', 'TEACHER', 'STUDENT']} />
+            }
+          >
+            <Route path="/messages" element={<MessagesPage />} />
+          </Route>
 
           <Route
             path="/become-an-instructor"
@@ -171,6 +215,7 @@ function App() {
         </Route>
 
         {/* Super Admin portal */}
+        <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
         <Route path="/super-admin" element={<SuperAdminLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="organisations" element={<OrganisationsPage />} />
@@ -193,6 +238,7 @@ function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="email-templates" element={<EmailTemplatesPage />} />
           <Route path="profile" element={<ProfilePage />} />
+        </Route>
         </Route>
 
         {/* Protected Teacher portal */}
@@ -230,6 +276,7 @@ function App() {
             <Route path="grades" element={<InstructorGrades />} />
             <Route path="discussions" element={<InstructorDiscussions />} />
             <Route path="notifications" element={<InstructorNotifications />} />
+            <Route path="messages" element={<MessagesPage />} />
             <Route path="reports" element={<InstructorReports />} />
             <Route path="calendar" element={<InstructorCalendar />} />
             <Route path="profile" element={<InstructorProfile />} />

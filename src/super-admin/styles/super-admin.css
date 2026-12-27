@@ -4606,3 +4606,38 @@
   border-color: var(--plum);
   color: white;
 }
+
+/* User direct messaging */
+.sa-message-modal { max-width: 720px; max-height: 85vh; overflow-y: auto; }
+.sa-message-history-heading { margin: 20px 0 10px; font-size: 15px; color: #493347; }
+.sa-message-threads { display: grid; gap: 10px; }
+.sa-message-thread { border: 1px solid #ece2e8; border-radius: 12px; background: #fff; overflow: hidden; }
+.sa-message-thread-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: none; border: none; cursor: pointer; font-family: inherit; text-align: left; }
+.sa-message-thread-toggle strong { color: #493347; font-size: 14px; }
+.sa-message-thread-toggle span { color: #9a8a94; font-size: 12px; white-space: nowrap; }
+.sa-message-awaiting { color: #c9825b; font-style: normal; font-weight: 700; margin-right: 8px; }
+.sa-message-thread-body { border-top: 1px solid #f0e8ee; padding: 14px 16px; display: grid; gap: 8px; }
+.sa-message-thread-original { margin: 0; color: #5d4f59; font-size: 14px; }
+.sa-message-thread-reply { margin: 0; color: #3d2f39; font-size: 13px; background: #f7f1ec; border-radius: 8px; padding: 8px 12px; }
+.sa-message-thread-reply time { display: block; color: #9a8a94; font-size: 11px; margin-top: 4px; }
+.sa-message-reply-form { display: flex; gap: 8px; }
+.sa-message-reply-form input { flex: 1; border: 1px solid #d9c9d4; border-radius: 8px; padding: 9px 12px; font-family: inherit; font-size: 13px; }
+
+.sa-form-note { margin: 0 0 14px; color: #6f6270; font-size: 12.5px; line-height: 1.6; }
+
+/* Actionable application notifications */
+.sa-app-actions { margin-top: 12px; padding: 14px 16px; border: 1px solid #e3d4dc; border-radius: 12px; background: #fbf6f1; display: flex; flex-direction: column; gap: 10px; }
+.sa-app-actions__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #6f6270; font-size: 12px; }
+.sa-app-actions__summary strong { color: #493347; font-size: 13px; }
+.sa-app-status { margin-left: auto; padding: 3px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.sa-app-status--pending, .sa-app-status--under_review { background: #f3e3d3; color: #8a5a33; }
+.sa-app-status--approved, .sa-app-status--payment_verified { background: #e2ecdf; color: #3f6b46; }
+.sa-app-status--payment_pending { background: #efe4ef; color: #705b6d; }
+.sa-app-status--rejected { background: #f6ddd8; color: #a04434; }
+.sa-app-status--activated { background: #dfe9f2; color: #33526e; }
+.sa-app-actions__reason { margin: 0; color: #8a5a33; font-size: 12px; }
+.sa-app-actions__buttons { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.sa-app-actions__reject { display: flex; flex-direction: column; gap: 10px; }
+.sa-app-actions__reject label { display: flex; flex-direction: column; gap: 6px; color: #493347; font-size: 12px; font-weight: 600; }
+.sa-app-actions__reject textarea { border: 1px solid #d9c9d4; border-radius: 8px; padding: 9px 12px; font-family: inherit; font-size: 13px; resize: vertical; }
+.sa-primary-button--small { min-height: 34px; padding: 0 16px; font-size: 12px; }

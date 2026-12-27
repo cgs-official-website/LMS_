@@ -352,6 +352,7 @@ const updateSubscription = async (req, res) => {
   }
   try {
     let previousSubscription = null;
+    let planChangeNotice = null;
     const subscription = await auditedTransaction(req, "ORGANISATION_SUBSCRIPTION_UPDATED", "OrganisationSubscription", async (tx) => {
       const before = await tx.organisationSubscription.findUnique({
         where: { id: req.params.id },
@@ -509,6 +510,7 @@ const updateSubscription = async (req, res) => {
             scheduledPlanId = nextPlan.id;
             pendingPlanUpdate = nextPlan.id;
             planNote = `Downgrade to ${nextPlan.name} scheduled for next renewal`;
+            planChangeNotice = { trigger: "ORGANISATION_SUBSCRIPTION_DOWNGRADE_SCHEDULED", planName: nextPlan.name };
             effectivePlan = before.plan;
 
             const activeStudentCount = await countActiveStudents(tx, before.organisationId);
@@ -532,6 +534,7 @@ const updateSubscription = async (req, res) => {
             scheduledPlanId = null;
             pendingPlanUpdate = null;
             planNote = `Plan upgraded to ${nextPlan.name}`;
+            planChangeNotice = { trigger: "ORGANISATION_SUBSCRIPTION_UPGRADED", planName: nextPlan.name };
           }
         } else {
           // No active paid period (PENDING/EXPIRED/etc.): plan changes are free.
@@ -671,6 +674,28 @@ const updateSubscription = async (req, res) => {
           category: "SUBSCRIPTION",
           organisationId: subscription.organisationId,
         });
+      }
+    }
+
+    if (planChangeNotice && previousSubscription?.organisation?.email) {
+      try {
+        await sendTriggeredTemplateEmail({
+          trigger: planChangeNotice.trigger,
+          recipientEmail: previousSubscription.organisation.email,
+          variables: {
+            organisationName: previousSubscription.organisation?.name || "your organisation",
+            planName: planChangeNotice.planName,
+            startsAt: subscription.startsAt
+              ? new Date(subscription.startsAt).toLocaleDateString("en-IN")
+              : "",
+            endsAt: subscription.endsAt
+              ? new Date(subscription.endsAt).toLocaleDateString("en-IN")
+              : "",
+            seatsAllocated: subscription.seatsAllocated ?? "",
+          },
+        });
+      } catch (emailError) {
+        console.error(`Subscription ${planChangeNotice.trigger} email failed:`, emailError.message);
       }
     }
 
@@ -842,11 +867,20 @@ const allocateCourseRevenue = async ({ paymentId, courseId, eligibleNetAmount })
 // records payments received outside the platform (bank transfer/UPI) with the
 // external reference. providerReference is unique, which prevents duplicates.
 const recordPayment = async (req, res) => {
-  const { type, amount, currency, provider, providerReference, subscriptionId, organisationId, userId, note } = req.body || {};
+  const {
+    type, amount, currency, provider, providerReference,
+    subscriptionId, organisationId, userId, note,
+    coursePurchaseId, publishingCourseId,
+  } = req.body || {};
 
-  if (type !== "ORGANISATION_SUBSCRIPTION") {
+  const recordableTypes = [
+    "ORGANISATION_SUBSCRIPTION",
+    "INDIVIDUAL_COURSE_PURCHASE",
+    "INSTRUCTOR_PUBLISHING_FEE",
+  ];
+  if (!recordableTypes.includes(type)) {
     return res.status(400).json({
-      message: "Only ORGANISATION_SUBSCRIPTION payments can be recorded manually",
+      message: "Unsupported payment type for manual recording",
     });
   }
   const parsedAmount = Number(amount);
@@ -856,6 +890,193 @@ const recordPayment = async (req, res) => {
   if (!text(providerReference)) {
     return res.status(400).json({ message: "providerReference is required" });
   }
+
+  const paymentPayload = (extra) => ({
+    type,
+    status: "SUCCEEDED",
+    amount: parsedAmount,
+    currency: text(currency) ? currency.trim().toUpperCase() : "INR",
+    provider: text(provider) ? provider.trim() : "MANUAL",
+    providerReference: providerReference.trim(),
+    idempotencyKey: `manual-${providerReference.trim()}`,
+    ...extra,
+  });
+  const auditPayment = (tx, payment, context) =>
+    tx.auditLog.create({
+      data: {
+        actorId: req.user.userId,
+        action: "PAYMENT_RECORDED",
+        resourceType: "PaymentTransaction",
+        resourceId: payment.id,
+        after: {
+          type: payment.type,
+          status: payment.status,
+          amount: payment.amount?.toString(),
+          providerReference: payment.providerReference,
+          ...context,
+          note: text(note) ? note.trim() : null,
+        },
+        organisationId: context.organisationId || null,
+        ipAddress: req.ip,
+      },
+    });
+
+  // Learner individual course purchase: verifies the pending purchase, marks
+  // it PAID and applies the existing 20/80 instructor revenue allocation.
+  if (type === "INDIVIDUAL_COURSE_PURCHASE") {
+    if (!text(coursePurchaseId)) {
+      return res.status(400).json({ message: "coursePurchaseId is required" });
+    }
+    try {
+      const purchase = await prisma.coursePurchase.findUnique({
+        where: { id: coursePurchaseId.trim() },
+        select: {
+          id: true, learnerId: true, courseId: true, amount: true, status: true,
+          learner: { select: { name: true, email: true } },
+          course: { select: { title: true } },
+        },
+      });
+      if (!purchase) return res.status(404).json({ message: "Course purchase not found" });
+      if (purchase.status === "PAID") {
+        return res.status(409).json({ message: "This purchase is already paid" });
+      }
+      if (parsedAmount < Number(purchase.amount)) {
+        return res.status(400).json({ message: "Recorded amount does not cover the course price" });
+      }
+      const alreadyPaid = await prisma.paymentTransaction.findFirst({
+        where: { coursePurchaseId: purchase.id, type, status: "SUCCEEDED" },
+        select: { id: true },
+      });
+      if (alreadyPaid) {
+        return res.status(409).json({ message: "A verified payment already exists for this purchase" });
+      }
+
+      const payment = await prisma.$transaction(async (tx) => {
+        const created = await tx.paymentTransaction.create({
+          data: paymentPayload({ coursePurchaseId: purchase.id, userId: purchase.learnerId }),
+        });
+        await tx.coursePurchase.update({ where: { id: purchase.id }, data: { status: "PAID" } });
+        await auditPayment(tx, created, { coursePurchaseId: purchase.id, courseId: purchase.courseId });
+        return created;
+      });
+
+      try {
+        await allocateCourseRevenue({
+          paymentId: payment.id,
+          courseId: purchase.courseId,
+          eligibleNetAmount: parsedAmount,
+        });
+      } catch (allocationError) {
+        console.error("Course revenue allocation failed:", allocationError.message);
+      }
+
+      await notifySuperAdmins({
+        title: "Course purchase payment recorded",
+        message: `A verified ${payment.currency} ${parsedAmount.toLocaleString("en-IN")} payment was recorded for an individual course purchase (${providerReference.trim()}).`,
+        category: "PAYMENT",
+      });
+
+      if (purchase.learner?.email) {
+        await sendTriggeredTemplateEmail({
+          trigger: "COURSE_PURCHASE_CONFIRMED",
+          recipientEmail: purchase.learner.email,
+          variables: {
+            name: purchase.learner.name,
+            courseName: purchase.course?.title || "your course",
+            amount: parsedAmount.toLocaleString("en-IN"),
+            currency: payment.currency,
+            transactionReference: providerReference.trim(),
+          },
+        });
+      }
+
+      return res.status(201).json({
+        message: "Payment recorded and course access activated",
+        payment: {
+          id: payment.id,
+          type: payment.type,
+          status: payment.status,
+          amount: Number(payment.amount),
+          currency: payment.currency,
+          providerReference: payment.providerReference,
+        },
+      });
+    } catch (error) {
+      if (error.code === "P2002") {
+        return res.status(409).json({ message: "A payment with this reference has already been recorded" });
+      }
+      return fail(res, error, "Failed to record payment");
+    }
+  }
+
+  // Instructor publishing fee: linked to the course being published; the
+  // paying user must be that course's instructor.
+  if (type === "INSTRUCTOR_PUBLISHING_FEE") {
+    if (!text(publishingCourseId)) {
+      return res.status(400).json({ message: "publishingCourseId is required" });
+    }
+    try {
+      const course = await prisma.course.findUnique({
+        where: { id: publishingCourseId.trim() },
+        select: {
+          id: true, title: true, instructorId: true,
+          instructor: { select: { name: true, email: true } },
+        },
+      });
+      if (!course) return res.status(404).json({ message: "Course not found" });
+      const feeUserId = text(userId) ? userId.trim() : course.instructorId;
+      if (feeUserId !== course.instructorId) {
+        return res.status(400).json({ message: "userId must be the instructor who owns the course" });
+      }
+
+      const payment = await prisma.$transaction(async (tx) => {
+        const created = await tx.paymentTransaction.create({
+          data: paymentPayload({ publishingCourseId: course.id, userId: feeUserId }),
+        });
+        await auditPayment(tx, created, { publishingCourseId: course.id, courseTitle: course.title });
+        return created;
+      });
+
+      await notifySuperAdmins({
+        title: "Instructor publishing fee recorded",
+        message: `A verified ${payment.currency} ${parsedAmount.toLocaleString("en-IN")} publishing fee was recorded for "${course.title}" (${providerReference.trim()}).`,
+        category: "PAYMENT",
+      });
+
+      if (course.instructor?.email) {
+        await sendTriggeredTemplateEmail({
+          trigger: "INSTRUCTOR_PUBLISHING_FEE_CONFIRMED",
+          recipientEmail: course.instructor.email,
+          variables: {
+            name: course.instructor.name,
+            courseName: course.title,
+            amount: parsedAmount.toLocaleString("en-IN"),
+            currency: payment.currency,
+            transactionReference: providerReference.trim(),
+          },
+        });
+      }
+
+      return res.status(201).json({
+        message: "Publishing fee payment recorded",
+        payment: {
+          id: payment.id,
+          type: payment.type,
+          status: payment.status,
+          amount: Number(payment.amount),
+          currency: payment.currency,
+          providerReference: payment.providerReference,
+        },
+      });
+    } catch (error) {
+      if (error.code === "P2002") {
+        return res.status(409).json({ message: "A payment with this reference has already been recorded" });
+      }
+      return fail(res, error, "Failed to record payment");
+    }
+  }
+
+  // ORGANISATION_SUBSCRIPTION — existing manual recording path.
   if (!text(subscriptionId)) {
     return res.status(400).json({ message: "subscriptionId is required" });
   }
@@ -863,7 +1084,11 @@ const recordPayment = async (req, res) => {
   try {
     const subscription = await prisma.organisationSubscription.findUnique({
       where: { id: subscriptionId.trim() },
-      select: { id: true, organisationId: true, status: true },
+      select: {
+        id: true, organisationId: true, status: true,
+        organisation: { select: { name: true, email: true } },
+        plan: { select: { name: true } },
+      },
     });
     if (!subscription) {
       return res.status(404).json({ message: "Subscription not found" });
@@ -914,6 +1139,20 @@ const recordPayment = async (req, res) => {
       category: "PAYMENT",
       organisationId: subscription.organisationId,
     });
+
+    if (subscription.organisation?.email) {
+      await sendTriggeredTemplateEmail({
+        trigger: "ORGANISATION_SUBSCRIPTION_PAYMENT_CONFIRMED",
+        recipientEmail: subscription.organisation.email,
+        variables: {
+          organisationName: subscription.organisation.name || "your organisation",
+          planName: subscription.plan?.name || "your plan",
+          amount: Number(payment.amount).toLocaleString("en-IN"),
+          currency: payment.currency,
+          transactionReference: providerReference.trim(),
+        },
+      });
+    }
 
     return res.status(201).json({
       message: "Payment recorded successfully",

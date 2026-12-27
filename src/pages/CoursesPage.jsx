@@ -1,15 +1,31 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import CourseCard from '../components/CourseCard.jsx'
-import SpecializationCard from '../components/SpecializationCard.jsx'
-import { courseCategories, courses, specializations } from '../data/courses.js'
+import { apiRequest } from '../services/api.js'
 
 function CoursesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
+  const [courses, setCourses] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const selectedCategory = searchParams.get('category') ?? 'All categories'
-  const selectedType = searchParams.get('type') ?? 'all'
+
+  useEffect(() => {
+    let cancelled = false
+    apiRequest('/courses')
+      .then((data) => {
+        if (cancelled) return
+        setCourses(Array.isArray(data.courses) ? data.courses : [])
+      })
+      .catch((requestError) => {
+        if (cancelled) return
+        setError(requestError.message || 'Unable to load courses.')
+      })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [])
 
   function updateFilter(key, value) {
     const nextParams = new URLSearchParams(searchParams)
@@ -21,26 +37,17 @@ function CoursesPage() {
     setSearchParams(nextParams)
   }
 
+  const categories = useMemo(() =>
+    [...new Set(courses.map((course) => course.category).filter(Boolean))].sort(),
+    [courses]
+  )
+
   const normalizedQuery = query.trim().toLowerCase()
   const visibleCourses = useMemo(() => courses.filter((course) => {
     const matchesCategory = selectedCategory === 'All categories' || course.category === selectedCategory
-    const matchesQuery = !normalizedQuery || `${course.title} ${course.category} ${course.description}`.toLowerCase().includes(normalizedQuery)
+    const matchesQuery = !normalizedQuery || `${course.title} ${course.category || ''} ${course.description || ''} ${course.instructor?.name || ''}`.toLowerCase().includes(normalizedQuery)
     return matchesCategory && matchesQuery
-  }), [normalizedQuery, selectedCategory])
-
-  const visibleSpecializations = useMemo(() => specializations.filter((specialization) => {
-    const matchesCategory = selectedCategory === 'All categories' || specialization.category === selectedCategory
-    const courseNames = specialization.courseSlugs
-      .map((slug) => courses.find((course) => course.slug === slug)?.title)
-      .filter(Boolean)
-      .join(' ')
-    const matchesQuery = !normalizedQuery || `${specialization.title} ${specialization.category} ${specialization.description} ${courseNames}`.toLowerCase().includes(normalizedQuery)
-    return matchesCategory && matchesQuery
-  }), [normalizedQuery, selectedCategory])
-
-  const showCourses = selectedType !== 'specialization'
-  const showSpecializations = selectedType !== 'course'
-  const resultCount = (showCourses ? visibleCourses.length : 0) + (showSpecializations ? visibleSpecializations.length : 0)
+  }), [courses, normalizedQuery, selectedCategory])
 
   return (
     <div className="page-shell courses-page">
@@ -49,10 +56,10 @@ function CoursesPage() {
           <Link className="back-home-link" to="/"><Icon name="arrow" size={16} /> Back to nexora</Link>
           <span className="eyebrow">A good place to begin</span>
           <h1>Find a course that<br /><em>moves you forward.</em></h1>
-          <p>Explore practical courses and carefully sequenced specializations for skills that matter in work and life.</p>
+          <p>Explore practical courses for skills that matter in work and life.</p>
           <label className="course-search">
             <Icon name="search" size={20} />
-            <span className="sr-only">Search courses and specializations</span>
+            <span className="sr-only">Search courses</span>
             <input
               type="search"
               value={query}
@@ -61,7 +68,7 @@ function CoursesPage() {
             />
             {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="close" size={17} /></button>}
           </label>
-          <div className="courses-hero__note"><span /> {courses.length} courses <span /> {specializations.length} guided specializations</div>
+          <div className="courses-hero__note"><span /> {courses.length} {courses.length === 1 ? 'course' : 'courses'} available</div>
         </div>
       </section>
 
@@ -74,77 +81,58 @@ function CoursesPage() {
             </div>
             <div className="discovery-filters">
               <label>
-                <span>Course type</span>
-                <select value={selectedType} onChange={(event) => updateFilter('type', event.target.value)}>
-                  <option value="all">Courses &amp; specializations</option>
-                  <option value="course">Individual courses</option>
-                  <option value="specialization">Specializations</option>
-                </select>
-              </label>
-              <label>
                 <span>Category</span>
                 <select value={selectedCategory} onChange={(event) => updateFilter('category', event.target.value)}>
                   <option>All categories</option>
-                  {courseCategories.map((category) => <option key={category}>{category}</option>)}
+                  {categories.map((category) => <option key={category}>{category}</option>)}
                 </select>
               </label>
             </div>
           </div>
 
-          <div className="category-pills" aria-label="Filter by category">
-            {['All categories', ...courseCategories].map((category) => (
-              <button
-                type="button"
-                className={selectedCategory === category ? 'category-pill category-pill--active' : 'category-pill'}
-                aria-pressed={selectedCategory === category}
-                key={category}
-                onClick={() => updateFilter('category', category)}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
+          {categories.length > 0 && (
+            <div className="category-pills" aria-label="Filter by category">
+              {['All categories', ...categories].map((category) => (
+                <button
+                  type="button"
+                  className={selectedCategory === category ? 'category-pill category-pill--active' : 'category-pill'}
+                  aria-pressed={selectedCategory === category}
+                  key={category}
+                  onClick={() => updateFilter('category', category)}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="discovery-results" aria-live="polite">
-            <span>{resultCount} {resultCount === 1 ? 'result' : 'results'}</span>
+            <span>{visibleCourses.length} {visibleCourses.length === 1 ? 'result' : 'results'}</span>
             {selectedCategory !== 'All categories' && <span className="discovery-results__filter">{selectedCategory}</span>}
           </div>
 
-          {showCourses && visibleCourses.length > 0 && (
-            <section className="catalog-section" aria-labelledby="individual-courses-heading">
-              <div className="catalog-section__heading">
-                <div>
-                  <span className="eyebrow">Learn one skill at a time</span>
-                  <h3 id="individual-courses-heading">Individual courses <span>{visibleCourses.length}</span></h3>
-                </div>
-              </div>
-              <div className="discovery-grid">
-                {visibleCourses.map((course) => <CourseCard course={course} key={course.slug} />)}
-              </div>
-            </section>
+          {loading && <p className="discovery-empty-note">Loading courses…</p>}
+          {error && <p className="discovery-empty-note" role="alert">{error}</p>}
+
+          {!loading && !error && visibleCourses.length > 0 && (
+            <div className="discovery-grid">
+              {visibleCourses.map((course) => <CourseCard course={course} key={course.id} />)}
+            </div>
           )}
 
-          {showSpecializations && visibleSpecializations.length > 0 && (
-            <section className="catalog-section catalog-section--specializations" id="specializations" aria-labelledby="specializations-heading">
-              <div className="catalog-section__heading">
-                <div>
-                  <span className="eyebrow">A guided learning sequence</span>
-                  <h3 id="specializations-heading">Specializations <span>{visibleSpecializations.length}</span></h3>
-                  <p>Follow a recommended sequence of courses to build confidence in a broader subject.</p>
-                </div>
-              </div>
-              <div className="specialization-grid">
-                {visibleSpecializations.map((specialization) => (
-                  <SpecializationCard specialization={specialization} key={specialization.slug} />
-                ))}
-              </div>
-            </section>
+          {!loading && !error && courses.length === 0 && (
+            <div className="empty-results">
+              <span><Icon name="book" size={24} /></span>
+              <h3>No courses published yet</h3>
+              <p>New courses are on the way. Check back soon or talk to our team about your learning goals.</p>
+              <Link className="button button--small" to="/contact">Talk to our team</Link>
+            </div>
           )}
 
-          {resultCount === 0 && (
+          {!loading && !error && courses.length > 0 && visibleCourses.length === 0 && (
             <div className="empty-results">
               <span><Icon name="search" size={24} /></span>
-              <h3>No matching learning paths yet</h3>
+              <h3>No matching courses yet</h3>
               <p>Try a different search or clear the category filters to explore the full catalogue.</p>
               <button className="button button--small" type="button" onClick={() => { setQuery(''); setSearchParams({}) }}>Clear filters</button>
             </div>

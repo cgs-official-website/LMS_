@@ -3,7 +3,7 @@ import Logo from './Logo.jsx'
 import { Link } from 'react-router-dom'
 
 const footerLinks = [
-  { heading: 'Explore', items: [['About nexora', '/#about'], ['Courses', '/courses'], ['How it works', '/#process'], ['Pricing', '/#pricing']] },
+  { heading: 'Explore', items: [['About nexora', '/#about'], ['Courses', '/courses'], ['How it works', '/#process'], ['Pricing', '/pricing']] },
   { heading: 'For teams', items: [['Institutions', '/#institutions'], ['Businesses', '/#business'], ['Training institutes', '/#training']] },
   { heading: 'Get in touch', items: [['Contact us', '/contact'], ['Talk to our team', '/contact'], ['Become a partner', '/contact']] },
 ]

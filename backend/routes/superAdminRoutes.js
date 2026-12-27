@@ -119,7 +119,9 @@ router.post(
 
 // Notifications
 router.get("/notifications", communications.listNotifications);
+router.get("/notifications/:id/application", communications.getNotificationApplication);
 router.post("/notifications", communications.createNotification);
+router.get("/users/:id/communication", communications.getUserCommunication);
 
 // Email templates
 router.get("/email-templates", communications.listEmailTemplates);

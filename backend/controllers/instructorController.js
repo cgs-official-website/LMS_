@@ -1,4 +1,5 @@
 const prisma = require("../prisma");
+const { sendTriggeredTemplateEmail } = require("../services/emailService");
 
 const fail = (res, error, message) => {
   console.error(message, error);
@@ -164,6 +165,7 @@ const submitMyCourse = async (req, res) => {
       if (before.publishingFeePayments.length === 0) {
         const error = new Error("A verified instructor publishing fee is required before submission");
         error.code = "PUBLISHING_FEE_REQUIRED";
+        error.course = before;
         throw error;
       }
       const updated = await tx.course.update({ where: { id: before.id }, data: { status: "SUBMITTED", rejectionReason: null } });
@@ -180,11 +182,71 @@ const submitMyCourse = async (req, res) => {
       });
       return updated;
     });
+
+    const instructor = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: { name: true, email: true },
+    });
+    if (instructor?.email) {
+      await sendTriggeredTemplateEmail({
+        trigger: "INSTRUCTOR_COURSE_SUBMITTED",
+        recipientEmail: instructor.email,
+        variables: { name: instructor.name, courseName: course.title },
+      });
+    }
+
     return res.json({ message: "Course submitted for approval", course });
   } catch (error) {
     if (error.code === "P2025") return res.status(404).json({ message: "Course not found" });
     if (error.code === "COURSE_LOCKED") return res.status(409).json({ message: error.message });
-    if (error.code === "PUBLISHING_FEE_REQUIRED") return res.status(402).json({ message: error.message });
+    if (error.code === "PUBLISHING_FEE_REQUIRED") {
+      const feeCourse = error.course;
+      try {
+        const alreadyNotified = await prisma.auditLog.findFirst({
+          where: {
+            action: "PUBLISHING_FEE_NOTICE_SENT",
+            resourceType: "Course",
+            resourceId: feeCourse.id,
+          },
+          select: { id: true },
+        });
+        if (!alreadyNotified) {
+          const instructor = await prisma.user.findUnique({
+            where: { id: req.user.userId },
+            select: { name: true, email: true },
+          });
+          if (instructor?.email) {
+            await prisma.auditLog.create({
+              data: {
+                actorId: req.user.userId,
+                action: "PUBLISHING_FEE_NOTICE_SENT",
+                resourceType: "Course",
+                resourceId: feeCourse.id,
+                targetUserId: req.user.userId,
+                ipAddress: req.ip,
+              },
+            });
+            const feeSetting = await prisma.platformSetting.findUnique({
+              where: { key: "coursePublishingFee" },
+              select: { value: true },
+            });
+            await sendTriggeredTemplateEmail({
+              trigger: "INSTRUCTOR_PUBLISHING_FEE_DUE",
+              recipientEmail: instructor.email,
+              variables: {
+                name: instructor.name,
+                courseName: feeCourse.title,
+                amount: feeSetting ? `₹${Number(feeSetting.value).toLocaleString("en-IN")}` : "the applicable amount",
+                currency: feeSetting ? "INR" : "",
+              },
+            });
+          }
+        }
+      } catch (noticeError) {
+        console.error("Publishing fee notice failed:", noticeError.message);
+      }
+      return res.status(402).json({ message: error.message });
+    }
     return fail(res, error, "Failed to submit course");
   }
 };

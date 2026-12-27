@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const prisma = require("../prisma");
 const { auditedTransaction } = require("../utils/adminAudit");
+const { sendTriggeredTemplateEmail } = require("../services/emailService");
 
 const fail = (res, error, message) => {
   console.error(message, error);
@@ -95,7 +96,7 @@ const changePassword = async (req, res) => {
   try {
     const user = await prisma.user.findFirst({
       where: { id: req.user.userId, isActive: true, roles: { some: { role: "SUPER_ADMIN" } } },
-      select: { id: true, password: true },
+      select: { id: true, name: true, email: true, password: true },
     });
     if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
       return res.status(401).json({ message: "Current password is incorrect" });
@@ -104,6 +105,11 @@ const changePassword = async (req, res) => {
     await auditedTransaction(req, "SUPER_ADMIN_PASSWORD_CHANGED", "User", async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { password } });
       return { result: { id: user.id }, resourceId: user.id };
+    });
+    await sendTriggeredTemplateEmail({
+      trigger: "ACCOUNT_PASSWORD_CHANGED",
+      recipientEmail: user.email,
+      variables: { name: user.name },
     });
     return res.json({ message: "Password changed successfully" });
   } catch (error) {
