@@ -16,7 +16,6 @@ const {
 
 const authorizeRoles = require("../middleware/roleMiddleware");
 const prisma = require("../prisma");
-const { getStudentPermissions } = require("../controllers/studentController");
 
 const {
   getStudentSubjects,
@@ -787,10 +786,4 @@ router.get(
   }
 );
 
-router.get(
-  "/permissions",
-  authenticateToken,
-  authorizeRoles("STUDENT"),
-  getStudentPermissions
-);
 module.exports = router;

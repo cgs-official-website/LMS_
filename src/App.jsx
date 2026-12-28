@@ -1,10 +1,9 @@
-﻿import { useLayoutEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import {
   Route,
   Routes,
   useLocation,
   Outlet,
-  Navigate,
 } from 'react-router-dom'
 
 import Navbar from './components/Navbar.jsx'
@@ -19,37 +18,6 @@ import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import CertificateVerification from './pages/CertificateVerification.jsx'
 import NotFound from './pages/NotFound.jsx'
-import TeacherRegisterPage from './pages/TeacherRegisterPage.jsx'
-import StudentRegisterPage from './pages/StudentRegisterPage.jsx'
-import ActivateAccountPage from './pages/ActivateAccountPage.jsx'
-// Organisation Admin Panel
-import OrganisationAdminLogin from './organisation-admin/OrganisationAdminLogin.jsx'
-import OrganisationAdminDashboard from './organisation-admin/OrganisationAdminDashboard.jsx'
-import OrganisationAdminLayout from './layouts/OrganisationAdminLayout.jsx'
-import ProtectedOrganisationAdmin from './components/ProtectedOrganisationAdmin.jsx'
-import OrganisationAdminProfile from './organisation-admin/OrganisationAdminProfile.jsx'
-import OrganisationUserManagement from './organisation-admin/OrganisationUserManagement.jsx'
-import OrganisationAcademicManagement from './organisation-admin/OrganisationAcademicManagement.jsx'
-import OrganisationDepartmentManagement from './organisation-admin/OrganisationDepartmentManagement.jsx'
-import OrganisationBatchManagement from './organisation-admin/OrganisationBatchManagement.jsx'
-import OrganisationAddBatch from './organisation-admin/OrganisationAddBatch.jsx'
-import OrganisationClassManagement from './organisation-admin/OrganisationClassManagement.jsx'
-import OrganisationAddClass from './organisation-admin/OrganisationAddClass.jsx'
-import OrganisationCourseManagement from './organisation-admin/OrganisationCourseManagement.jsx'
-import OrganisationAddCourse from './organisation-admin/OrganisationAddCourse.jsx'
-import OrganisationSubscription from './organisation-admin/OrganisationSubscription.jsx'
-import OrganisationPayments from './organisation-admin/OrganisationPayments.jsx'
-import OrganisationReports from './organisation-admin/OrganisationReports.jsx'
-import OrganisationNotifications from './organisation-admin/OrganisationNotifications.jsx'
-import OrganisationInvitations from './organisation-admin/OrganisationInvitations.jsx'
-import OrganisationHelpSupport from './organisation-admin/OrganisationHelpSupport.jsx'
-import OrganisationActivityLog from './organisation-admin/OrganisationActivityLog.jsx'
-import OrganisationSettings from './organisation-admin/OrganisationSettings.jsx'
-import OrganisationRolesPermissions from './organisation-admin/OrganisationRolesPermissions.jsx'
-import OrganisationCalendar from './organisation-admin/OrganisationCalendar.jsx'
-import AssessmentManagement from './organisation-admin/AssessmentManagement.jsx'
-import TeacherAllocation from './organisation-admin/TeacherAllocation.jsx'
-import OrganisationAddDepartment from './organisation-admin/OrganisationAddDepartment.jsx'
 
 // Student Panel
 import StudentDashboard from './panels/student/StudentDashboard.jsx'
@@ -182,50 +150,11 @@ function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/register/teacher" element={<TeacherRegisterPage />} />
-            <Route path="/register/student" element={<StudentRegisterPage />} />
-            <Route path="/activate-account" element={<ActivateAccountPage />} />
             <Route
               path="/verify-certificate"
               element={<CertificateVerification />}
             />
           </Route>
-          {/* Organisation Admin Panel */}
-<Route
-  path="/organisation-admin/login"
-  element={<OrganisationAdminLogin />}
-/>
-
-<Route element={<ProtectedOrganisationAdmin />}>
-  <Route path="/organisation-admin" element={<OrganisationAdminLayout />}>
-    <Route index element={<Navigate to="dashboard" replace />} />
-    <Route path="dashboard" element={<OrganisationAdminDashboard />} />
-    <Route path="users" element={<OrganisationUserManagement />} />
-    
-    <Route path="departments" element={<OrganisationDepartmentManagement />} />
-    <Route path="batches" element={<OrganisationBatchManagement />} />
-    <Route path="batches/add" element={<OrganisationAddBatch />} />
-    <Route path="classes" element={<OrganisationClassManagement />} />
-    <Route path="classes/add" element={<OrganisationAddClass />} />
-    <Route path="courses" element={<OrganisationCourseManagement />} />
-    <Route path="courses/add" element={<OrganisationAddCourse />} />
-    <Route path="subscription" element={<OrganisationSubscription />} />
-    <Route path="payments" element={<OrganisationPayments />} />
-    <Route path="reports" element={<OrganisationReports />} />
-    <Route path="notifications" element={<OrganisationNotifications />} />
-    <Route path="invitations" element={<OrganisationInvitations />} />
-    <Route path="help" element={<OrganisationHelpSupport />} />
-    <Route path="activity" element={<OrganisationActivityLog />} />
-    <Route path="settings" element={<OrganisationSettings />} />
-   <Route path="academics" element={<OrganisationAcademicManagement />} />
-<Route path="roles-permissions" element={<OrganisationRolesPermissions />} />
-    <Route path="calendar" element={<OrganisationCalendar />} />
-    <Route path="assessment" element={<AssessmentManagement />} />
-    <Route path="teacher-allocation" element={<TeacherAllocation />} />
-    <Route path="profile" element={<OrganisationAdminProfile />} />
-    <Route path="departments/add" element={<OrganisationAddDepartment />} />
-  </Route>
-</Route>
 
           {/* Student Panel */}
           <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
