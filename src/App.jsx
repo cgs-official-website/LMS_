@@ -1,6 +1,6 @@
 
 import { useLayoutEffect } from 'react'
-import { Route, Routes, useLocation, Outlet } from 'react-router-dom'
+import { Route, Routes, useLocation, Link, Outlet, Navigate } from 'react-router-dom'
 
 import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
@@ -12,7 +12,39 @@ import CourseDetailPage from './pages/CourseDetailPage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
+import PricingPage from './pages/PricingPage.jsx'
+import InstructorApplicationPage from './pages/InstructorApplicationPage.jsx'
+import InstructorActivationPage from './pages/InstructorActivationPage.jsx'
+import OrganisationApplicationPage from './pages/OrganisationApplicationPage.jsx'
+import OrganisationAdminActivationPage from './pages/OrganisationAdminActivationPage.jsx'
+import MessagesPage from './pages/MessagesPage.jsx'
 
+import SuperAdminLayout from './super-admin/layouts/SuperAdminLayout.jsx'
+import DashboardPage from './super-admin/pages/DashboardPage.jsx'
+import OrganisationsPage from './super-admin/pages/OrganisationsPage.jsx'
+import UsersPage from './super-admin/layouts/UsersPage.jsx'
+import InstructorManagementPage from './super-admin/pages/InstructorManagementPage.jsx'
+import ProfilePage from './super-admin/pages/ProfilePage.jsx'
+import NotificationsPage from './super-admin/pages/NotificationsPage.jsx'
+import RolesPermissionsPage from './super-admin/pages/RolesPermissionsPage.jsx'
+import OrganisationApplicationsPage from './super-admin/pages/OrganisationApplicationsPage.jsx'
+
+import {
+  CoursesPage as SuperAdminCoursesPage,
+  PlansPage,
+  SubscriptionsPage,
+  PaymentsPage,
+  ContentPage,
+  AssessmentsPage,
+  AnalyticsPage,
+  SupportPage,
+  SettingsPage,
+  EmailTemplatesPage,
+} from './super-admin/pages/ModulePages.jsx'
+
+// Instructor portal
 import InstructorLayout from './layouts/InstructorLayout.jsx'
 import InstructorDashboard from './dashboards/InstructorDashboard.jsx'
 import InstructorCourses from './dashboards/InstructorCourses.jsx'
@@ -29,6 +61,7 @@ import InstructorReports from './dashboards/InstructorReports.jsx'
 import InstructorCalendar from './dashboards/InstructorCalendar.jsx'
 import InstructorProfile from './dashboards/InstructorProfile.jsx'
 
+// Teacher portal
 import TeacherLayout from './layouts/TeacherLayout.jsx'
 import TeacherDashboard from './dashboards/TeacherDashboard.jsx'
 import TeacherCourses from './dashboards/TeacherCourses.jsx'
@@ -65,9 +98,9 @@ function ScrollToRoute() {
 
   useLayoutEffect(() => {
     if (hash) {
-      document.getElementById(
-        decodeURIComponent(hash.slice(1))
-      )?.scrollIntoView()
+      document
+        .getElementById(decodeURIComponent(hash.slice(1)))
+        ?.scrollIntoView()
     } else {
       window.scrollTo(0, 0)
     }
@@ -76,20 +109,71 @@ function ScrollToRoute() {
   return null
 }
 
+function getStoredUser() {
+  try {
+    const stored = localStorage.getItem('nexora_user')
+    return stored ? JSON.parse(stored) : null
+  } catch {
+    return null
+  }
+}
+
+const ROLE_DASHBOARDS = [
+  ['SUPER_ADMIN', '/super-admin'],
+  ['INSTRUCTOR', '/instructor-preview'],
+  ['TEACHER', '/teacher-dashboard'],
+  ['ORGANISATION_ADMIN', '/organisation-admin'],
+  ['LEARNER', '/learner'],
+]
+
+function RoleHome() {
+  const user = getStoredUser()
+  const roles = Array.isArray(user?.roles) ? user.roles : []
+  const dashboard = ROLE_DASHBOARDS.find(([role]) => roles.includes(role))
+  return dashboard ? <Navigate to={dashboard[1]} replace /> : <HomePage />
+}
+
+function LearnerPanelPending() {
+  return (
+    <section className="section">
+      <div className="container empty-results">
+        <h1>Your learning journey starts here.</h1>
+        <p>
+          The Learner Panel is being connected. Please check back soon.
+        </p>
+        <p>
+          <Link className="button" to="/messages">
+            Open Messages
+          </Link>{' '}
+          <Link className="button button--ghost" to="/courses">
+            Explore courses
+          </Link>
+        </p>
+      </div>
+    </section>
+  )
+}
+
 function App() {
+  const location = useLocation()
+  const isSuperAdmin = location.pathname.startsWith('/super-admin')
+
   return (
     <>
       <ScrollToRoute />
 
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
+      {!isSuperAdmin && (
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+      )}
 
       <Routes>
-        {/* Public Website */}
+        {/* Public website and application pages */}
         <Route element={<PublicLayout />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<RoleHome />} />
           <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route
             path="/courses/:courseSlug"
             element={<CourseDetailPage />}
@@ -97,9 +181,67 @@ function App() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+          <Route path="/learner" element={<LearnerPanelPending />} />
+          <Route path="/organisation-admin" element={<LearnerPanelPending />} />
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={['LEARNER', 'INSTRUCTOR', 'ORGANISATION_ADMIN', 'TEACHER', 'STUDENT']} />
+            }
+          >
+            <Route path="/messages" element={<MessagesPage />} />
+          </Route>
+
+          <Route
+            path="/become-an-instructor"
+            element={<InstructorApplicationPage />}
+          />
+          <Route
+            path="/activate-instructor"
+            element={<InstructorActivationPage />}
+          />
+          <Route
+            path="/organisation-application"
+            element={<OrganisationApplicationPage />}
+          />
+          <Route
+            path="/activate-organisation-admin"
+            element={<OrganisationAdminActivationPage />}
+          />
+
+          <Route path="*" element={<HomePage />} />
         </Route>
 
-        {/* Protected Teacher Portal */}
+        {/* Super Admin portal */}
+        <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
+        <Route path="/super-admin" element={<SuperAdminLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="organisations" element={<OrganisationsPage />} />
+          <Route
+            path="organisation-applications"
+            element={<OrganisationApplicationsPage />}
+          />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="courses" element={<SuperAdminCoursesPage />} />
+          <Route path="plans" element={<PlansPage />} />
+          <Route path="subscriptions" element={<SubscriptionsPage />} />
+          <Route path="payments" element={<PaymentsPage />} />
+          <Route path="instructors" element={<InstructorManagementPage />} />
+          <Route path="content" element={<ContentPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="assessments" element={<AssessmentsPage />} />
+          <Route path="roles-permissions" element={<RolesPermissionsPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="support" element={<SupportPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="email-templates" element={<EmailTemplatesPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
+        </Route>
+
+        {/* Protected Teacher portal */}
         <Route element={<ProtectedRoute allowedRoles={['TEACHER']} />}>
           <Route path="/teacher-dashboard" element={<TeacherLayout />}>
             <Route index element={<TeacherDashboard />} />
@@ -120,26 +262,26 @@ function App() {
           </Route>
         </Route>
 
-        {/* Instructor Preview */}
-        <Route path="/instructor-preview" element={<InstructorLayout />}>
-          <Route index element={<InstructorDashboard />} />
-          <Route path="courses" element={<InstructorCourses />} />
-          <Route path="materials" element={<InstructorMaterials />} />
-          <Route path="lessons" element={<InstructorLessons />} />
-          <Route path="assignments" element={<InstructorAssignments />} />
-          <Route path="assessments" element={<InstructorAssessments />} />
-          <Route path="learners" element={<InstructorLearners />} />
-          <Route path="submissions" element={<InstructorSubmissions />} />
-          <Route path="grades" element={<InstructorGrades />} />
-          <Route path="discussions" element={<InstructorDiscussions />} />
-          <Route path="notifications" element={<InstructorNotifications />} />
-          <Route path="reports" element={<InstructorReports />} />
-          <Route path="calendar" element={<InstructorCalendar />} />
-          <Route path="profile" element={<InstructorProfile />} />
+        {/* Protected Instructor portal */}
+        <Route element={<ProtectedRoute allowedRoles={['INSTRUCTOR']} />}>
+          <Route path="/instructor-preview" element={<InstructorLayout />}>
+            <Route index element={<InstructorDashboard />} />
+            <Route path="courses" element={<InstructorCourses />} />
+            <Route path="materials" element={<InstructorMaterials />} />
+            <Route path="lessons" element={<InstructorLessons />} />
+            <Route path="assignments" element={<InstructorAssignments />} />
+            <Route path="assessments" element={<InstructorAssessments />} />
+            <Route path="learners" element={<InstructorLearners />} />
+            <Route path="submissions" element={<InstructorSubmissions />} />
+            <Route path="grades" element={<InstructorGrades />} />
+            <Route path="discussions" element={<InstructorDiscussions />} />
+            <Route path="notifications" element={<InstructorNotifications />} />
+            <Route path="messages" element={<MessagesPage />} />
+            <Route path="reports" element={<InstructorReports />} />
+            <Route path="calendar" element={<InstructorCalendar />} />
+            <Route path="profile" element={<InstructorProfile />} />
+          </Route>
         </Route>
-
-        {/* Fallback */}
-        <Route path="*" element={<HomePage />} />
       </Routes>
     </>
   )
