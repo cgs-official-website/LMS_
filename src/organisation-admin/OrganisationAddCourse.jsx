@@ -9,8 +9,11 @@ function OrganisationAddCourse() {
   const [courseDescription, setCourseDescription] = useState('')
   const [courseCategory, setCourseCategory] = useState('')
   const [courseDuration, setCourseDuration] = useState('')
+  const [certificateEnabled, setCertificateEnabled] = useState(false)
+const [passingScore, setPassingScore] = useState('')
   const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
+
 
 async function handleSaveCourse(e) {
   e.preventDefault()
@@ -40,6 +43,8 @@ async function handleSaveCourse(e) {
           description: courseDescription.trim(),
           category: courseCategory.trim(),
           durationWeeks: Number(courseDuration),
+          certificateEnabled,
+          passingScore: certificateEnabled ? Number(passingScore) : null,
         }),
       }
     )
@@ -186,6 +191,60 @@ async function handleSaveCourse(e) {
   placeholder="Example: 8 Weeks"
   required
 />
+<div
+  style={{
+    marginTop: '25px',
+    padding: '20px',
+    border: '1px solid #D9C8BD',
+    borderRadius: '12px',
+    backgroundColor: '#FFFCFA',
+  }}
+>
+  <h3 style={{ color: '#493347', margin: '0 0 14px' }}>
+    Certificate Settings
+  </h3>
+
+  <label
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: '10px',
+      color: '#493347',
+      fontWeight: '600',
+      cursor: 'pointer',
+    }}
+  >
+    <input
+      type="checkbox"
+      checked={certificateEnabled}
+      onChange={(e) => {
+        setCertificateEnabled(e.target.checked)
+        if (!e.target.checked) setPassingScore('')
+      }}
+    />
+    Enable Course Certificate
+  </label>
+
+  {certificateEnabled && (
+    <>
+      <label style={labelStyle}>
+        Passing Score (%) *
+      </label>
+
+      <input
+        type="number"
+        min="0"
+        max="100"
+        step="1"
+        style={inputStyle}
+        value={passingScore}
+        onChange={(e) => setPassingScore(e.target.value)}
+        placeholder="Example: 50"
+        required
+      />
+    </>
+  )}
+</div>
 
           <div style={{
             display: 'flex',
