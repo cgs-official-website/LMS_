@@ -26,6 +26,10 @@ app.use(
   "/api/organisation-users",
   require("./routes/organisationUserRoutes")
 );
+app.use(
+  "/api/organisation-courses",
+  require("./routes/organisationCourseRoutes")
+);
 app.use("/api/departments", require("./routes/departmentRoutes"));
 app.use(
   "/api/academic-groups",
