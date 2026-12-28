@@ -182,6 +182,46 @@ const [error, setError] = useState('')
       setLoading(false)
     }
   }
+  const courseExportData = courses.map((course) => ({
+    'Course Title': course.title || '',
+    'Course Code': course.code || '',
+    'Category': course.category || '',
+    'Subject': course.subject || '',
+    'Level': course.level || '',
+    'Language': course.language || '',
+    'Duration': course.durationWeeks
+      ? `${course.durationWeeks} Weeks`
+      : '',
+    'Status': course.status || '',
+    'Start Date': course.startDate
+      ? new Date(course.startDate).toLocaleDateString()
+      : '',
+    'End Date': course.endDate
+      ? new Date(course.endDate).toLocaleDateString()
+      : '',
+    'Certificate Enabled': course.certificateEnabled === true
+      ? 'Yes'
+      : course.certificateEnabled === false
+        ? 'No'
+        : '',
+    'Passing Score': course.passingScore ?? '',
+    'Created Date': course.createdAt
+      ? new Date(course.createdAt).toLocaleDateString()
+      : '',
+  }))
+
+  const courseExportColumns = Object.keys(courseExportData[0] || {}).filter(
+    (column) =>
+      courseExportData.some(
+        (course) => course[column] !== '' && course[column] !== null
+      )
+  )
+
+  const filteredCourseExportData = courseExportData.map((course) =>
+    Object.fromEntries(
+      courseExportColumns.map((column) => [column, course[column]])
+    )
+  )
 
   return (
     <div className="org-dashboard">
@@ -209,9 +249,9 @@ const [error, setError] = useState('')
   </button>
 
   <OrganisationExportButton
-    data={courses}
-    fileName="organisation-courses"
-  />
+  data={filteredCourseExportData}
+  fileName="organisation-courses"
+/>
 </div>
       </div>
 
