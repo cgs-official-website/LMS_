@@ -34,8 +34,10 @@ model User {
   id       String  @id @default(uuid())
   name     String
   email    String  @unique
-  password String
+  password String?
   isActive Boolean @default(true)
+  studentRegistrationNumber String? @unique
+isActivated               Boolean @default(true)
 
   // Learner Profile Details
   phone     String?
@@ -96,6 +98,16 @@ model User {
   // Timestamps
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  activationTokens AccountActivationToken[]
+  assignedCourses CourseAssignment[] @relation("CourseAssignedBy")
+  individualCourseAssignments CourseAssignment[] @relation("IndividualCourseAssignments")
+  createdCalendarEvents CalendarEvent[] @relation("CalendarEventCreator")
+  courseProgressRecords CourseProgress[]
+  adminOrganisationMemberships OrganisationMember[]
+  academicGroupMemberships AcademicGroupMember[]
+  organisationAdminAssignment OrganisationAdminAssignment?
+  createdTeacherAllocations TeacherClassAllocation[] @relation("TeacherAllocationAdmin")
+  teacherClassAllocations TeacherClassAllocation[] @relation("TeacherClassAllocation")
 }
 
 model UserRoleAssignment {
@@ -130,6 +142,7 @@ model Organisation {
   isActive Boolean          @default(true)
 
   memberships    OrganisationMembership[]
+  members        OrganisationMember[]
   classes        Class[]
   studentRecords StudentRecord[]
   courses        Course[]
@@ -143,6 +156,13 @@ model Organisation {
   studentMaterials   StudentMaterial[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
+  adminAssignments OrganisationAdminAssignment[]
+  departments Department[]
+  subscriptions Subscription[]
+  registrationLinks OrganisationRegistrationLink[]
+  academicGroups AcademicGroup[]
+  rolePermissions OrganisationRolePermission[]
+  calendarEvents CalendarEvent[]
 }
 
 model OrganisationMembership {
@@ -386,6 +406,9 @@ model Course {
   @@index([status, accessType])
   @@index([organisationId])
   @@index([createdById])
+  modules CourseModule[]
+  organisationAssignments CourseAssignment[]
+  progressRecords CourseProgress[]
 }
 
 model CourseInstructor {
@@ -543,6 +566,8 @@ model CourseLesson {
 
   @@unique([courseId, order])
   @@index([courseId])
+  moduleId String?
+  module   CourseModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
 }
 
 model CourseMaterial {
@@ -1209,4 +1234,284 @@ model FacultyMessage {
 
   @@index([conversationId, createdAt])
   @@index([senderId, isRead])
+}
+
+enum SubscriptionPlan {
+  ESSENTIAL
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum SubscriptionRequestType {
+  NEW
+  RENEWAL
+  PLAN_CHANGE
+}
+
+enum SubscriptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum LessonContentType {
+  VIDEO
+  TEXT
+  PDF
+  DOCUMENT
+  LINK
+}
+
+enum CourseProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model OrganisationMember {
+  id             String   @id @default(uuid())
+  organisationId String
+  userId         String
+  memberType     String
+  createdAt      DateTime @default(now())
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, userId])
+  @@index([organisationId])
+  @@index([userId])
+}
+
+model OrganisationAdminAssignment {
+  id             String   @id @default(uuid())
+  organisationId String
+  userId         String   @unique
+  createdAt      DateTime @default(now())
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId])
+}
+
+model OrganisationRolePermission {
+  id             String   @id @default(uuid())
+  organisationId String
+  role           Role
+  permissions    Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, role])
+  @@index([organisationId])
+}
+
+model Department {
+  id             String   @id @default(uuid())
+  name           String
+  description    String?
+  organisationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, name])
+  @@index([organisationId])
+}
+
+model Subscription {
+  id             String                  @id @default(uuid())
+  organisationId String
+  plan           SubscriptionPlan
+  requestType    SubscriptionRequestType
+  status         SubscriptionStatus      @default(PENDING)
+
+  requestedAt DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+
+  startDate DateTime?
+  endDate   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId])
+  @@index([status])
+}
+
+model OrganisationRegistrationLink {
+  id             String    @id @default(uuid())
+  organisationId String
+  role           Role
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId])
+  @@index([role])
+}
+
+model AccountActivationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CourseModule {
+  id       String @id @default(uuid())
+  courseId String
+
+  title       String
+  description String?
+  order       Int     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons CourseLesson[]
+
+  @@unique([courseId, order])
+  @@index([courseId])
+}
+
+model AcademicGroup {
+  id             String @id @default(uuid())
+  organisationId String
+
+  name         String
+  groupType    String
+  description  String?
+  academicYear String?
+  isActive     Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organisation      Organisation            @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  courseAssignments CourseAssignment[]
+  members           AcademicGroupMember[]
+  teacherAllocation TeacherClassAllocation?
+
+  @@unique([organisationId, name, groupType])
+  @@index([organisationId])
+  @@index([groupType])
+}
+
+model TeacherClassAllocation {
+  id              String   @id @default(uuid())
+  academicGroupId String   @unique
+  teacherId       String
+  assignedById    String
+  assignedAt      DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  academicGroup AcademicGroup @relation(fields: [academicGroupId], references: [id], onDelete: Cascade)
+  teacher       User          @relation("TeacherClassAllocation", fields: [teacherId], references: [id], onDelete: Cascade)
+  assignedBy    User          @relation("TeacherAllocationAdmin", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([teacherId])
+  @@index([assignedById])
+}
+
+model AcademicGroupMember {
+  id              String   @id @default(uuid())
+  academicGroupId String
+  studentId       String
+  joinedAt        DateTime @default(now())
+
+  academicGroup AcademicGroup @relation(fields: [academicGroupId], references: [id], onDelete: Cascade)
+  student       User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([academicGroupId, studentId])
+  @@index([academicGroupId])
+  @@index([studentId])
+}
+
+model CourseAssignment {
+  id              String  @id @default(uuid())
+  courseId        String
+  assignedById    String
+  studentId       String?
+  academicGroupId String?
+
+  assignedAt DateTime  @default(now())
+  dueDate    DateTime?
+  isActive   Boolean   @default(true)
+
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assignedBy    User           @relation("CourseAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  student       User?          @relation("IndividualCourseAssignments", fields: [studentId], references: [id], onDelete: Cascade)
+  academicGroup AcademicGroup? @relation(fields: [academicGroupId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([assignedById])
+  @@index([studentId])
+  @@index([academicGroupId])
+}
+
+model CourseProgress {
+  id        String @id @default(uuid())
+  courseId  String
+  studentId String
+
+  status          CourseProgressStatus @default(NOT_STARTED)
+  progressPercent Int                  @default(0)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  lastAccessedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, studentId])
+  @@index([studentId])
+  @@index([courseId])
+}
+
+model CalendarEvent {
+  id             String @id @default(uuid())
+  organisationId String
+  createdById    String
+
+  title       String
+  description String?
+  eventType   String
+
+  startDateTime DateTime
+  endDateTime   DateTime?
+
+  audience String @default("ALL")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("CalendarEventCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, startDateTime])
+  @@index([createdById])
 }

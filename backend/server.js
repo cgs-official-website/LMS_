@@ -1,5 +1,4 @@
-
-require("dotenv").config();
+﻿require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
@@ -46,20 +45,32 @@ const learnerPaymentHistoryRoutes = require("./routes/learnerPaymentHistoryRoute
 const teacherRoutes = require("./routes/teacherRoutes");
 const instructorRoutes = require("./routes/instructorRoutes");
 
+// Organisation Admin routes
+const organisationRoutes = require("./routes/organisationRoutes");
+const organisationRegistrationRoutes = require("./routes/organisationRegistrationRoutes");
+const organisationUserRoutes = require("./routes/organisationUserRoutes");
+const organisationCourseRoutes = require("./routes/organisationCourseRoutes");
+const departmentRoutes = require("./routes/departmentRoutes");
+const academicGroupRoutes = require("./routes/academicGroupRoutes");
+const organisationPermissionRoutes = require("./routes/organisationPermissionRoutes");
+const calendarRoutes = require("./routes/calendarRoutes");
+const teacherCourseRoutes = require("./routes/teacherCourseRoutes");
+const teacherClassAllocationRoutes = require("./routes/teacherClassAllocationRoutes");
+
+// Role middleware
+
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// Main routes
+// Common routes
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/users", userRoutes);
 
-// Learner routes
+// Student and Learner routes
 app.use("/api/learner", learnerRoutes);
-
-// Student routes
 app.use("/api/student", studentRoutes);
 app.use("/api/learner-courses", learnerCourseRoutes);
 app.use("/api/learner-enrolments", learnerEnrolmentRoutes);
@@ -82,25 +93,32 @@ app.use("/api/learner-notification-preferences", learnerNotificationPreferenceRo
 app.use("/api/learner-continue-learning", learnerContinueLearningRoutes);
 app.use("/api/learner-support", learnerSupportRoutes);
 app.use("/api/learner-payment-history", learnerPaymentHistoryRoutes);
-app.use(
-  "/api/learner-privacy-preferences",
-  learnerPrivacyPreferenceRoutes
-);
-app.use(
-  "/api/learner-learning-preferences",
-  learnerLearningPreferenceRoutes
-);
+app.use("/api/learner-privacy-preferences", learnerPrivacyPreferenceRoutes);
+app.use("/api/learner-learning-preferences", learnerLearningPreferenceRoutes);
 
 // Teacher and Instructor routes
 app.use("/api/teacher", teacherRoutes);
 app.use("/api/instructor", instructorRoutes);
+
+// Organisation Admin routes
+app.use("/api/students", studentRoutes);
+app.use("/api/organisations", organisationRoutes);
+app.use("/api/organisation-registration", organisationRegistrationRoutes);
+app.use("/api/organisation-users", organisationUserRoutes);
+app.use("/api/organisation-courses", organisationCourseRoutes);
+app.use("/api/departments", departmentRoutes);
+app.use("/api/academic-groups", academicGroupRoutes);
+app.use("/api/organisation-permissions", organisationPermissionRoutes);
+app.use("/api/calendar", calendarRoutes);
+app.use("/api/teacher-courses", teacherCourseRoutes);
+app.use("/api/teacher-class-allocations", teacherClassAllocationRoutes);
 
 // Backend test
 app.get("/", (req, res) => {
   res.send("NEXORA Backend is running successfully!");
 });
 
-// Admin test
+// Super Admin test
 app.get(
   "/api/admin",
   authenticateToken,
@@ -108,6 +126,19 @@ app.get(
   (req, res) => {
     res.json({
       message: "Welcome, Super Admin!",
+    });
+  }
+);
+
+// Organisation Admin test
+app.get(
+  "/api/organisation-admin",
+  authenticateToken,
+  authorizeRoles("ORGANISATION_ADMIN"),
+  (req, res) => {
+    res.json({
+      message: "Welcome, Organisation Admin!",
+      userId: req.user.userId,
     });
   }
 );

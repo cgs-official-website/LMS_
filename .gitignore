@@ -22,3 +22,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Database backups
+backup/
+*.sql
+
+# Dependencies
+node_modules/
