@@ -12,7 +12,8 @@ router.post(
   assignRole
 );
 
-module.exports = router;
+
 router.get("/test", (req, res) => {
   res.send("Role routes are working!");
 });
+module.exports = router;

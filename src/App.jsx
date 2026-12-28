@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+﻿import { useLayoutEffect } from 'react'
 import {
   Route,
   Routes,
@@ -19,6 +19,9 @@ import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import CertificateVerification from './pages/CertificateVerification.jsx'
 import NotFound from './pages/NotFound.jsx'
+import TeacherRegisterPage from './pages/TeacherRegisterPage.jsx'
+import StudentRegisterPage from './pages/StudentRegisterPage.jsx'
+import ActivateAccountPage from './pages/ActivateAccountPage.jsx'
 // Organisation Admin Panel
 import OrganisationAdminLogin from './organisation-admin/OrganisationAdminLogin.jsx'
 import OrganisationAdminDashboard from './organisation-admin/OrganisationAdminDashboard.jsx'
@@ -179,6 +182,9 @@ function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/register/teacher" element={<TeacherRegisterPage />} />
+            <Route path="/register/student" element={<StudentRegisterPage />} />
+            <Route path="/activate-account" element={<ActivateAccountPage />} />
             <Route
               path="/verify-certificate"
               element={<CertificateVerification />}
