@@ -60,32 +60,45 @@ const role = "LEARNER";
       message: "Registration failed",
     });
   }
-};
+}
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, identifier, password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({
-        message: "Email and password are required",
-      });
-    }
+const loginIdentifier = (identifier || email || "").trim();
 
-    const normalizedEmail = email.trim().toLowerCase();
+if (!loginIdentifier || !password) {
+  return res.status(400).json({
+    message: "Login ID and password are required",
+  });
+}
 
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-      include: {
-        roles: {
-          select: {
-            role: true,
-          },
+const isEmail = loginIdentifier.includes("@");
+
+const normalizedIdentifier = isEmail
+  ? loginIdentifier.toLowerCase()
+  : loginIdentifier.toUpperCase();
+
+  const user = await prisma.user.findFirst({
+    where: isEmail
+      ? { email: normalizedIdentifier }
+      : { studentRegistrationNumber: normalizedIdentifier },
+    include: {
+      roles: {
+        select: {
+          role: true,
         },
       },
-    });
+    },
+  });
 
-    if (!user || !user.isActive) {
+    if (
+      !user ||
+      !user.isActive ||
+      !user.isActivated ||
+      !user.password
+    ) {
       return res.status(401).json({
         message: "Invalid email or password",
       });

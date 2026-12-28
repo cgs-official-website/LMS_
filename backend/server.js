@@ -16,6 +16,34 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/students", require("./routes/studentRoutes"));
+app.use("/api/organisations", require("./routes/organisationRoutes"));
+app.use(
+  "/api/organisation-registration",
+  require("./routes/organisationRegistrationRoutes")
+);
+app.use(
+  "/api/organisation-users",
+  require("./routes/organisationUserRoutes")
+);
+app.use("/api/departments", require("./routes/departmentRoutes"));
+app.use(
+  "/api/academic-groups",
+  require("./routes/academicGroupRoutes")
+);
+app.use(
+  "/api/organisation-permissions",
+  require("./routes/organisationPermissionRoutes")
+);
+app.use("/api/calendar", require("./routes/calendarRoutes"));
+app.use(
+  "/api/teacher-courses",
+  require("./routes/teacherCourseRoutes")
+);
+app.use(
+  "/api/teacher-class-allocations",
+  require("./routes/teacherClassAllocationRoutes")
+);
 
 
 // Backend test
@@ -34,6 +62,17 @@ app.get(
   }
 );
 
+app.get(
+  "/api/organisation-admin",
+  authenticateToken,
+  authorizeRoles("ORGANISATION_ADMIN"),
+  (req, res) => {
+    res.json({
+      message: "Welcome, Organisation Admin!",
+      userId: req.user.userId,
+    });
+  }
+);
 app.get("/api/protected", authenticateToken, (req, res) => {
   res.json({
     message: "Authentication successful!",
