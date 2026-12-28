@@ -1,21 +1,73 @@
+
 import { useLayoutEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Route, Routes, useLocation, Outlet } from 'react-router-dom'
+
 import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+
 import HomePage from './pages/HomePage.jsx'
 import CoursesPage from './pages/CoursesPage.jsx'
 import CourseDetailPage from './pages/CourseDetailPage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+
+import InstructorLayout from './layouts/InstructorLayout.jsx'
+import InstructorDashboard from './dashboards/InstructorDashboard.jsx'
+import InstructorCourses from './dashboards/InstructorCourses.jsx'
+import InstructorMaterials from './dashboards/InstructorMaterials.jsx'
+import InstructorLessons from './dashboards/InstructorLessons.jsx'
+import InstructorAssignments from './dashboards/InstructorAssignments.jsx'
+import InstructorAssessments from './dashboards/InstructorAssessments.jsx'
+import InstructorLearners from './dashboards/InstructorLearners.jsx'
+import InstructorSubmissions from './dashboards/InstructorSubmissions.jsx'
+import InstructorGrades from './dashboards/InstructorGrades.jsx'
+import InstructorDiscussions from './dashboards/InstructorDiscussions.jsx'
+import InstructorNotifications from './dashboards/InstructorNotifications.jsx'
+import InstructorReports from './dashboards/InstructorReports.jsx'
+import InstructorCalendar from './dashboards/InstructorCalendar.jsx'
+import InstructorProfile from './dashboards/InstructorProfile.jsx'
+
+import TeacherLayout from './layouts/TeacherLayout.jsx'
+import TeacherDashboard from './dashboards/TeacherDashboard.jsx'
+import TeacherCourses from './dashboards/TeacherCourses.jsx'
+import TeacherMaterials from './dashboards/TeacherMaterials.jsx'
+import TeacherAssignments from './dashboards/TeacherAssignments.jsx'
+import TeacherAssessments from './dashboards/TeacherAssessments.jsx'
+import TeacherProgress from './dashboards/TeacherProgress.jsx'
+import TeacherProfile from './dashboards/TeacherProfile.jsx'
+import TeacherStudents from './dashboards/TeacherStudents.jsx'
+import TeacherSubmissions from './dashboards/TeacherSubmissions.jsx'
+import TeacherGrades from './dashboards/TeacherGrades.jsx'
+import TeacherDiscussions from './dashboards/TeacherDiscussions.jsx'
+import TeacherNotifications from './dashboards/TeacherNotifications.jsx'
+import TeacherReports from './dashboards/TeacherReports.jsx'
+import TeacherCalendar from './dashboards/TeacherCalendar.jsx'
+import TeacherMyLearning from './dashboards/TeacherMyLearning.jsx'
+
 import './App.css'
+
+function PublicLayout() {
+  return (
+    <>
+      <Navbar />
+      <main id="main-content">
+        <Outlet />
+      </main>
+      <Footer />
+    </>
+  )
+}
 
 function ScrollToRoute() {
   const { pathname, hash } = useLocation()
 
   useLayoutEffect(() => {
     if (hash) {
-      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView()
+      document.getElementById(
+        decodeURIComponent(hash.slice(1))
+      )?.scrollIntoView()
     } else {
       window.scrollTo(0, 0)
     }
@@ -28,20 +80,67 @@ function App() {
   return (
     <>
       <ScrollToRoute />
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <Navbar />
-      <main id="main-content">
-        <Routes>
+
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+
+      <Routes>
+        {/* Public Website */}
+        <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/courses" element={<CoursesPage />} />
-          <Route path="/courses/:courseSlug" element={<CourseDetailPage />} />
+          <Route
+            path="/courses/:courseSlug"
+            element={<CourseDetailPage />}
+          />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="*" element={<HomePage />} />
-        </Routes>
-      </main>
-      <Footer />
+        </Route>
+
+        {/* Protected Teacher Portal */}
+        <Route element={<ProtectedRoute allowedRoles={['TEACHER']} />}>
+          <Route path="/teacher-dashboard" element={<TeacherLayout />}>
+            <Route index element={<TeacherDashboard />} />
+            <Route path="courses" element={<TeacherCourses />} />
+            <Route path="materials" element={<TeacherMaterials />} />
+            <Route path="assignments" element={<TeacherAssignments />} />
+            <Route path="assessments" element={<TeacherAssessments />} />
+            <Route path="progress" element={<TeacherProgress />} />
+            <Route path="profile" element={<TeacherProfile />} />
+            <Route path="students" element={<TeacherStudents />} />
+            <Route path="submissions" element={<TeacherSubmissions />} />
+            <Route path="grades" element={<TeacherGrades />} />
+            <Route path="discussions" element={<TeacherDiscussions />} />
+            <Route path="notifications" element={<TeacherNotifications />} />
+            <Route path="reports" element={<TeacherReports />} />
+            <Route path="calendar" element={<TeacherCalendar />} />
+            <Route path="my-learning" element={<TeacherMyLearning />} />
+          </Route>
+        </Route>
+
+        {/* Instructor Preview */}
+        <Route path="/instructor-preview" element={<InstructorLayout />}>
+          <Route index element={<InstructorDashboard />} />
+          <Route path="courses" element={<InstructorCourses />} />
+          <Route path="materials" element={<InstructorMaterials />} />
+          <Route path="lessons" element={<InstructorLessons />} />
+          <Route path="assignments" element={<InstructorAssignments />} />
+          <Route path="assessments" element={<InstructorAssessments />} />
+          <Route path="learners" element={<InstructorLearners />} />
+          <Route path="submissions" element={<InstructorSubmissions />} />
+          <Route path="grades" element={<InstructorGrades />} />
+          <Route path="discussions" element={<InstructorDiscussions />} />
+          <Route path="notifications" element={<InstructorNotifications />} />
+          <Route path="reports" element={<InstructorReports />} />
+          <Route path="calendar" element={<InstructorCalendar />} />
+          <Route path="profile" element={<InstructorProfile />} />
+        </Route>
+
+        {/* Fallback */}
+        <Route path="*" element={<HomePage />} />
+      </Routes>
     </>
   )
 }

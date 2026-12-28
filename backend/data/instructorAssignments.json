@@ -1,0 +1,24 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 2,
+      "title": "Python Data Handling",
+      "course": "Python Programming",
+      "dueDate": "2026-12-25",
+      "submissions": 18,
+      "totalLearners": 30,
+      "status": "Active",
+      "points": 50
+    },
+    {
+      "id": 3,
+      "title": "Wireframe Design Task",
+      "course": "UI/UX Design Fundamentals",
+      "dueDate": "2026-12-15",
+      "submissions": 24,
+      "totalLearners": 24,
+      "status": "Closed",
+      "points": 75
+    }
+  ]
+}

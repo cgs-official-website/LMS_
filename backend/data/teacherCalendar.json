@@ -1,0 +1,25 @@
+{
+  "40806116-0a0a-4fad-bc83-9b92912c6f9a": [
+    {
+      "id": 1,
+      "title": "Programming Class",
+      "date": "2026-12-18",
+      "time": "10:00",
+      "type": "Class"
+    },
+    {
+      "id": 2,
+      "title": "Web Development Assignment",
+      "date": "2026-12-20",
+      "time": "14:00",
+      "type": "Deadline"
+    },
+    {
+      "id": 3,
+      "title": "Programming Assessment",
+      "date": "2026-12-22",
+      "time": "11:00",
+      "type": "Assessment"
+    }
+  ]
+}
