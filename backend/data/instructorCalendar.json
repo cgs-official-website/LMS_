@@ -1,0 +1,74 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 1,
+      "title": "Full Stack Live Class",
+      "type": "Live Class",
+      "course": "Full Stack Web Development",
+      "date": "2026-12-17",
+      "time": "10:00",
+      "duration": "60 minutes",
+      "description": "Live session covering React component development."
+    },
+    {
+      "id": 2,
+      "title": "React Portfolio Submission",
+      "type": "Assignment Deadline",
+      "course": "Full Stack Web Development",
+      "date": "2026-12-18",
+      "time": "23:59",
+      "duration": "Deadline",
+      "description": "Final deadline for the React portfolio assignment."
+    },
+    {
+      "id": 3,
+      "title": "JavaScript Programming Test",
+      "type": "Assessment",
+      "course": "JavaScript Masterclass",
+      "date": "2026-12-22",
+      "time": "11:00",
+      "duration": "60 minutes",
+      "description": "JavaScript programming assessment for enrolled learners."
+    },
+    {
+      "id": 4,
+      "title": "Database Discussion Session",
+      "type": "Live Class",
+      "course": "Database Management",
+      "date": "2026-12-23",
+      "time": "14:00",
+      "duration": "45 minutes",
+      "description": "Discussion about database relationships and SQL queries."
+    },
+    {
+      "id": 5,
+      "title": "Database Assignment Deadline",
+      "type": "Assignment Deadline",
+      "course": "Database Management",
+      "date": "2026-12-26",
+      "time": "23:59",
+      "duration": "Deadline",
+      "description": "Last date to submit the database design exercise."
+    },
+    {
+      "id": 6,
+      "title": "Frontend Development Class",
+      "type": "Live Class",
+      "course": "Frontend Development",
+      "date": "2026-12-28",
+      "time": "10:30",
+      "duration": "60 minutes",
+      "description": "Responsive layouts and modern CSS techniques."
+    },
+    {
+      "id": 7,
+      "title": "Frontend Knowledge Check",
+      "type": "Assessment",
+      "course": "Frontend Development",
+      "date": "2026-12-30",
+      "time": "12:00",
+      "duration": "30 minutes",
+      "description": "HTML and CSS knowledge assessment."
+    }
+  ]
+}

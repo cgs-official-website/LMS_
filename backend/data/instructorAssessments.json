@@ -1,0 +1,43 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 2,
+      "title": "JavaScript Programming Test",
+      "course": "JavaScript Masterclass",
+      "type": "Examination",
+      "questions": 30,
+      "duration": 60,
+      "totalMarks": 100,
+      "submissions": 42,
+      "learners": 60,
+      "dueDate": "2026-12-25",
+      "status": "Published"
+    },
+    {
+      "id": 3,
+      "title": "Database Concepts Assessment",
+      "course": "Database Management",
+      "type": "Assignment",
+      "questions": 10,
+      "duration": 45,
+      "totalMarks": 25,
+      "submissions": 0,
+      "learners": 45,
+      "dueDate": "2026-12-28",
+      "status": "Draft"
+    },
+    {
+      "id": 4,
+      "title": "HTML and CSS Knowledge Check",
+      "course": "Frontend Development",
+      "type": "Quiz",
+      "questions": 15,
+      "duration": 20,
+      "totalMarks": 15,
+      "submissions": 35,
+      "learners": 55,
+      "dueDate": "2026-12-18",
+      "status": "Closed"
+    }
+  ]
+}

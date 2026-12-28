@@ -1,0 +1,37 @@
+{
+  "40806116-0a0a-4fad-bc83-9b92912c6f9a": [
+    {
+      "id": 1,
+      "student": "Arun Kumar",
+      "assignment": "Programming Basics",
+      "course": "Introduction to Programming",
+      "submittedOn": "2026-12-14",
+      "totalMarks": 100,
+      "obtainedMarks": 80,
+      "feedback": "Good work. Keep improving.",
+      "status": "Reviewed"
+    },
+    {
+      "id": 2,
+      "student": "Priya Sharma",
+      "assignment": "HTML and CSS Task",
+      "course": "Web Development Fundamentals",
+      "submittedOn": "2026-12-15",
+      "totalMarks": 50,
+      "obtainedMarks": 50,
+      "feedback": "good",
+      "status": "Reviewed"
+    },
+    {
+      "id": 3,
+      "student": "Rahul Kumar",
+      "assignment": "Programming Basics",
+      "course": "Introduction to Programming",
+      "submittedOn": "2026-12-16",
+      "totalMarks": 100,
+      "obtainedMarks": null,
+      "feedback": "",
+      "status": "Late"
+    }
+  ]
+}

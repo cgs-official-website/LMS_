@@ -1,0 +1,22 @@
+{
+  "40806116-0a0a-4fad-bc83-9b92912c6f9a": [
+    {
+      "id": 1,
+      "title": "Programming Fundamentals Quiz",
+      "course": "Introduction to Programming",
+      "type": "Quiz",
+      "totalMarks": 20,
+      "duration": 30,
+      "status": "Published"
+    },
+    {
+      "id": 2,
+      "title": "Web Development Examination",
+      "course": "Web Development Fundamentals",
+      "type": "Exam",
+      "totalMarks": 100,
+      "duration": 90,
+      "status": "Draft"
+    }
+  ]
+}

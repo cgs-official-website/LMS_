@@ -3,7 +3,6 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
-
 const prisma = require("./prisma");
 
 const {
@@ -11,10 +10,12 @@ const {
   authorizeRoles,
 } = require("./middleware/authMiddleware");
 
+// Common routes
 const authRoutes = require("./routes/authRoutes");
 const roleRoutes = require("./routes/roleRoutes");
 const userRoutes = require("./routes/userRoutes");
 
+// Student and Learner routes
 const learnerRoutes = require("./routes/learnerRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const learnerCourseRoutes = require("./routes/learnerCourseRoutes");
@@ -40,6 +41,11 @@ const learnerPrivacyPreferenceRoutes = require("./routes/learnerPrivacyPreferenc
 const learnerContinueLearningRoutes = require("./routes/learnerContinueLearningRoutes");
 const learnerSupportRoutes = require("./routes/learnerSupportRoutes");
 const learnerPaymentHistoryRoutes = require("./routes/learnerPaymentHistoryRoutes");
+
+// Teacher and Instructor routes
+const teacherRoutes = require("./routes/teacherRoutes");
+const instructorRoutes = require("./routes/instructorRoutes");
+
 const app = express();
 
 app.use(cors());
@@ -52,6 +58,7 @@ app.use("/api/users", userRoutes);
 
 // Learner routes
 app.use("/api/learner", learnerRoutes);
+
 // Student routes
 app.use("/api/student", studentRoutes);
 app.use("/api/learner-courses", learnerCourseRoutes);
@@ -83,6 +90,11 @@ app.use(
   "/api/learner-learning-preferences",
   learnerLearningPreferenceRoutes
 );
+
+// Teacher and Instructor routes
+app.use("/api/teacher", teacherRoutes);
+app.use("/api/instructor", instructorRoutes);
+
 // Backend test
 app.get("/", (req, res) => {
   res.send("NEXORA Backend is running successfully!");

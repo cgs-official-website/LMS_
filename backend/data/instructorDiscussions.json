@@ -1,0 +1,134 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 1,
+      "title": "Understanding React useEffect",
+      "learner": "Aarav Sharma",
+      "initials": "AS",
+      "course": "Full Stack Web Development",
+      "date": "2026-12-17",
+      "status": "Resolved",
+      "content": "I understand the basic use of useEffect, but I am confused about how the dependency array controls when the effect runs. Could you explain with a simple example?",
+      "messages": [
+        {
+          "id": 1,
+          "author": "Aarav Sharma",
+          "role": "Learner",
+          "date": "17 Dec 2026",
+          "message": "I understand the basic use of useEffect, but I am confused about how the dependency array controls when the effect runs. Could you explain with a simple example?"
+        },
+        {
+          "id": 2,
+          "author": "Diya Patel",
+          "role": "Learner",
+          "date": "17 Dec 2026",
+          "message": "I also have this doubt. It would be helpful to see an example."
+        },
+        {
+          "id": 1797837401067,
+          "author": "Instructor",
+          "role": "Instructor",
+          "date": "21 Dec 2026",
+          "message": "i will explain"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "JavaScript Array Methods",
+      "learner": "Diya Patel",
+      "initials": "DP",
+      "course": "JavaScript Masterclass",
+      "date": "2026-12-16",
+      "status": "Open",
+      "content": "When should we use map() instead of forEach()? I would like to understand the difference in practical projects.",
+      "messages": [
+        {
+          "id": 1,
+          "author": "Diya Patel",
+          "role": "Learner",
+          "date": "16 Dec 2026",
+          "message": "When should we use map() instead of forEach()? I would like to understand the difference in practical projects."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Database Relationships",
+      "learner": "Rohan Kumar",
+      "initials": "RK",
+      "course": "Database Management",
+      "date": "2026-12-15",
+      "status": "Resolved",
+      "content": "I need clarification about one-to-many relationships and how they are represented using foreign keys.",
+      "messages": [
+        {
+          "id": 1,
+          "author": "Rohan Kumar",
+          "role": "Learner",
+          "date": "15 Dec 2026",
+          "message": "I need clarification about one-to-many relationships and how they are represented using foreign keys."
+        },
+        {
+          "id": 2,
+          "author": "Instructor",
+          "role": "Instructor",
+          "date": "15 Dec 2026",
+          "message": "In a one-to-many relationship, the foreign key is generally placed on the many side. For example, one department can have many students."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Responsive CSS Layout",
+      "learner": "Meera Nair",
+      "initials": "MN",
+      "course": "Frontend Development",
+      "date": "2026-12-14",
+      "status": "Open",
+      "content": "My page looks correct on desktop but some cards overflow on smaller screens. What is the best way to handle this?",
+      "messages": [
+        {
+          "id": 1,
+          "author": "Meera Nair",
+          "role": "Learner",
+          "date": "14 Dec 2026",
+          "message": "My page looks correct on desktop but some cards overflow on smaller screens. What is the best way to handle this?"
+        },
+        {
+          "id": 2,
+          "author": "Aarav Sharma",
+          "role": "Learner",
+          "date": "14 Dec 2026",
+          "message": "You can also check whether the grid columns have a suitable minimum width."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Node.js API Error Handling",
+      "learner": "Arjun Reddy",
+      "initials": "AR",
+      "course": "Full Stack Web Development",
+      "date": "2026-12-13",
+      "status": "Resolved",
+      "content": "I would like to know how to handle errors consistently across Express routes.",
+      "messages": [
+        {
+          "id": 1,
+          "author": "Arjun Reddy",
+          "role": "Learner",
+          "date": "13 Dec 2026",
+          "message": "I would like to know how to handle errors consistently across Express routes."
+        },
+        {
+          "id": 2,
+          "author": "Instructor",
+          "role": "Instructor",
+          "date": "13 Dec 2026",
+          "message": "You can use centralized error-handling middleware in Express to keep your route handlers cleaner."
+        }
+      ]
+    }
+  ]
+}

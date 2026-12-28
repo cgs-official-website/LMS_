@@ -4,8 +4,14 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 function ProtectedRoute({ allowedRoles = [] }) {
   const location = useLocation()
 
-  const token = localStorage.getItem('nexoraToken')
-  const savedUser = localStorage.getItem('nexoraUser')
+  // Support both Student/Learner and Teacher/Instructor storage keys
+  const token =
+    localStorage.getItem('nexoraToken') ||
+    localStorage.getItem('nexora_token')
+
+  const savedUser =
+    localStorage.getItem('nexoraUser') ||
+    localStorage.getItem('nexora_user')
 
   if (!token || !savedUser) {
     return (
@@ -24,6 +30,8 @@ function ProtectedRoute({ allowedRoles = [] }) {
   } catch {
     localStorage.removeItem('nexoraToken')
     localStorage.removeItem('nexoraUser')
+    localStorage.removeItem('nexora_token')
+    localStorage.removeItem('nexora_user')
 
     return <Navigate to="/login" replace />
   }
@@ -43,6 +51,10 @@ function ProtectedRoute({ allowedRoles = [] }) {
 
     if (userRoles.includes('STUDENT')) {
       return <Navigate to="/student/dashboard" replace />
+    }
+
+    if (userRoles.includes('TEACHER')) {
+      return <Navigate to="/teacher-dashboard" replace />
     }
 
     return <Navigate to="/" replace />

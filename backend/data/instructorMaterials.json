@@ -1,0 +1,28 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 1,
+      "title": "HTML and CSS Introduction",
+      "course": "Full Stack Web Development",
+      "type": "PDF",
+      "date": "2026-12-10",
+      "link": "https://example.com/html-css"
+    },
+    {
+      "id": 2,
+      "title": "JavaScript Basics",
+      "course": "Full Stack Web Development",
+      "type": "Video",
+      "date": "2026-12-12",
+      "link": "https://example.com/javascript"
+    },
+    {
+      "id": 3,
+      "title": "Python Learning Notes",
+      "course": "Python Programming",
+      "type": "Document",
+      "date": "2026-12-14",
+      "link": "https://example.com/python-notes"
+    }
+  ]
+}

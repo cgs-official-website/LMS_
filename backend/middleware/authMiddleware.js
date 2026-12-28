@@ -64,7 +64,7 @@ const authorizeRoles = (...allowedRoles) => {
   };
 };
 
-module.exports = {
-  authenticateToken,
-  authorizeRoles,
-};
+// Supports both direct imports and destructured imports
+module.exports = authenticateToken;
+module.exports.authenticateToken = authenticateToken;
+module.exports.authorizeRoles = authorizeRoles;

@@ -1,0 +1,82 @@
+{
+  "52b8199c-6e72-4322-8421-b6aa012715c7": [
+    {
+      "id": 1,
+      "learner": "Aarav Sharma",
+      "email": "aarav.sharma@example.com",
+      "initials": "AS",
+      "assessment": "React Fundamentals Quiz",
+      "course": "Full Stack Web Development",
+      "marks": 19,
+      "maxMarks": 20,
+      "feedback": "Good",
+      "status": "Graded",
+      "date": "2026-12-16"
+    },
+    {
+      "id": 2,
+      "learner": "Diya Patel",
+      "email": "diya.patel@example.com",
+      "initials": "DP",
+      "assessment": "JavaScript Programming Test",
+      "course": "JavaScript Masterclass",
+      "marks": 42,
+      "maxMarks": 50,
+      "feedback": "Good work. Practise advanced array methods.",
+      "status": "Graded",
+      "date": "2026-12-15"
+    },
+    {
+      "id": 3,
+      "learner": "Rohan Kumar",
+      "email": "rohan.kumar@example.com",
+      "initials": "RK",
+      "assessment": "Database Concepts Assessment",
+      "course": "Database Management",
+      "marks": "",
+      "maxMarks": 25,
+      "feedback": "",
+      "status": "Pending",
+      "date": "2026-12-15"
+    },
+    {
+      "id": 4,
+      "learner": "Meera Nair",
+      "email": "meera.nair@example.com",
+      "initials": "MN",
+      "assessment": "HTML and CSS Knowledge Check",
+      "course": "Frontend Development",
+      "marks": 14,
+      "maxMarks": 15,
+      "feedback": "Excellent work and clear understanding.",
+      "status": "Graded",
+      "date": "2026-12-14"
+    },
+    {
+      "id": 5,
+      "learner": "Arjun Reddy",
+      "email": "arjun.reddy@example.com",
+      "initials": "AR",
+      "assessment": "Node.js REST API",
+      "course": "Full Stack Web Development",
+      "marks": "",
+      "maxMarks": 30,
+      "feedback": "",
+      "status": "Pending",
+      "date": "2026-12-13"
+    },
+    {
+      "id": 6,
+      "learner": "Isha Verma",
+      "email": "isha.verma@example.com",
+      "initials": "IV",
+      "assessment": "JavaScript DOM Project",
+      "course": "JavaScript Masterclass",
+      "marks": 22,
+      "maxMarks": 25,
+      "feedback": "Nice implementation and good structure.",
+      "status": "Graded",
+      "date": "2026-12-12"
+    }
+  ]
+}

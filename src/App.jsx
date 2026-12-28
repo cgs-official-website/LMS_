@@ -1,9 +1,9 @@
-
 import { useLayoutEffect } from 'react'
 import {
   Route,
   Routes,
   useLocation,
+  Outlet,
 } from 'react-router-dom'
 
 import Navbar from './components/Navbar.jsx'
@@ -63,7 +63,54 @@ import LearnerContinueLearning from './panels/learner/LearnerContinueLearning.js
 import LearnerSupport from './panels/learner/LearnerSupport.jsx'
 import LearnerPaymentHistory from './panels/learner/LearnerPaymentHistory.jsx'
 
+// Instructor Panel
+import InstructorLayout from './layouts/InstructorLayout.jsx'
+import InstructorDashboard from './dashboards/InstructorDashboard.jsx'
+import InstructorCourses from './dashboards/InstructorCourses.jsx'
+import InstructorMaterials from './dashboards/InstructorMaterials.jsx'
+import InstructorLessons from './dashboards/InstructorLessons.jsx'
+import InstructorAssignments from './dashboards/InstructorAssignments.jsx'
+import InstructorAssessments from './dashboards/InstructorAssessments.jsx'
+import InstructorLearners from './dashboards/InstructorLearners.jsx'
+import InstructorSubmissions from './dashboards/InstructorSubmissions.jsx'
+import InstructorGrades from './dashboards/InstructorGrades.jsx'
+import InstructorDiscussions from './dashboards/InstructorDiscussions.jsx'
+import InstructorNotifications from './dashboards/InstructorNotifications.jsx'
+import InstructorReports from './dashboards/InstructorReports.jsx'
+import InstructorCalendar from './dashboards/InstructorCalendar.jsx'
+import InstructorProfile from './dashboards/InstructorProfile.jsx'
+
+// Teacher Panel
+import TeacherLayout from './layouts/TeacherLayout.jsx'
+import TeacherDashboard from './dashboards/TeacherDashboard.jsx'
+import TeacherCourses from './dashboards/TeacherCourses.jsx'
+import TeacherMaterials from './dashboards/TeacherMaterials.jsx'
+import TeacherAssignments from './dashboards/TeacherAssignments.jsx'
+import TeacherAssessments from './dashboards/TeacherAssessments.jsx'
+import TeacherProgress from './dashboards/TeacherProgress.jsx'
+import TeacherProfile from './dashboards/TeacherProfile.jsx'
+import TeacherStudents from './dashboards/TeacherStudents.jsx'
+import TeacherSubmissions from './dashboards/TeacherSubmissions.jsx'
+import TeacherGrades from './dashboards/TeacherGrades.jsx'
+import TeacherDiscussions from './dashboards/TeacherDiscussions.jsx'
+import TeacherNotifications from './dashboards/TeacherNotifications.jsx'
+import TeacherReports from './dashboards/TeacherReports.jsx'
+import TeacherCalendar from './dashboards/TeacherCalendar.jsx'
+import TeacherMyLearning from './dashboards/TeacherMyLearning.jsx'
+
 import './App.css'
+
+function PublicLayout() {
+  return (
+    <>
+      <Navbar />
+      <main>
+        <Outlet />
+      </main>
+      <Footer />
+    </>
+  )
+}
 
 function ScrollToRoute() {
   const { pathname, hash } = useLocation()
@@ -82,134 +129,185 @@ function ScrollToRoute() {
 }
 
 function App() {
-  const { pathname } = useLocation()
-
-  const isLearnerPage = pathname.startsWith('/learner')
-  const isStudentPage = pathname.startsWith('/student')
-  const isPanelPage = isLearnerPage || isStudentPage
-
   return (
     <>
       <ScrollToRoute />
 
-      {!isPanelPage && (
-        <>
-          <a className="skip-link" href="#main-content">
-            Skip to content
-          </a>
-          <Navbar />
-        </>
-      )}
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
 
-      <main id="main-content">
+      <div id="main-content">
         <Routes>
           {/* Public Website */}
-          <Route path="/" element={<HomePage />} />
-          <Route path="/courses" element={<CoursesPage />} />
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/courses" element={<CoursesPage />} />
+            <Route
+              path="/courses/:courseSlug"
+              element={<CourseDetailPage />}
+            />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/verify-certificate"
+              element={<CertificateVerification />}
+            />
+          </Route>
 
-          <Route
-            path="/courses/:courseSlug"
-            element={<CourseDetailPage />}
-          />
-
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-
-          <Route
-            path="/verify-certificate"
-            element={<CertificateVerification />}
-          />
-
-          {/* Student Panel - STUDENT role required */}
+          {/* Student Panel */}
           <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
             <Route path="/student" element={<StudentLayout />}>
               <Route index element={<StudentDashboard />} />
-
               <Route path="dashboard" element={<StudentDashboard />} />
               <Route path="profile" element={<StudentProfile />} />
               <Route path="subjects" element={<StudentSubjects />} />
               <Route path="timetable" element={<StudentTimetable />} />
-
               <Route
                 path="study-materials"
                 element={<StudentStudyMaterials />}
               />
-
               <Route path="assessments" element={<StudentAssessment />} />
               <Route path="assignments" element={<StudentAssignments />} />
               <Route path="examinations" element={<StudentExaminations />} />
               <Route path="results" element={<StudentResults />} />
-              <Route path="announcements" element={<StudentAnnouncements />} />
+              <Route
+                path="announcements"
+                element={<StudentAnnouncements />}
+              />
               <Route path="calendar" element={<StudentCalendar />} />
               <Route path="analytics" element={<StudentAnalytics />} />
-              <Route path="notifications" element={<StudentNotifications />} />
-
+              <Route
+                path="notifications"
+                element={<StudentNotifications />}
+              />
               <Route
                 path="faculty-communication"
                 element={<StudentFacultyCommunication />}
               />
-
               <Route path="feedback" element={<StudentFeedback />} />
             </Route>
           </Route>
 
-          {/* Learner Panel - LEARNER role required */}
+          {/* Learner Panel */}
           <Route element={<ProtectedRoute allowedRoles={['LEARNER']} />}>
             <Route path="/learner" element={<LearnerLayout />}>
               <Route index element={<LearnerDashboard />} />
-
               <Route path="dashboard" element={<LearnerDashboard />} />
               <Route path="profile" element={<LearnerProfile />} />
               <Route path="courses" element={<ExploreCourses />} />
-
               <Route
                 path="courses/:courseId"
                 element={<CourseDetails />}
               />
-
               <Route path="my-learning" element={<MyLearning />} />
-
               <Route
                 path="learn/:courseId"
                 element={<LearningInterface />}
               />
-
               <Route path="wishlist" element={<LearnerWishlist />} />
               <Route
                 path="continue-learning"
                 element={<LearnerContinueLearning />}
               />
-
               <Route path="assignments" element={<LearnerAssignments />} />
               <Route path="examinations" element={<LearnerExaminations />} />
               <Route path="results" element={<LearnerResults />} />
               <Route path="progress" element={<LearnerProgress />} />
-              <Route path="certificates" element={<LearnerCertificates />} />
-              <Route path="study-planner" element={<LearnerStudyPlanner />} />
+              <Route
+                path="certificates"
+                element={<LearnerCertificates />}
+              />
+              <Route
+                path="study-planner"
+                element={<LearnerStudyPlanner />}
+              />
               <Route path="skills" element={<LearnerSkills />} />
               <Route path="goals" element={<LearnerGoals />} />
               <Route path="packages" element={<LearnerPackages />} />
-
               <Route
                 path="purchase-history"
                 element={<LearnerPurchaseHistory />}
               />
-
-              <Route path="payments" element={<LearnerPaymentHistory />} />
-              <Route path="notifications" element={<LearnerNotifications />} />
+              <Route
+                path="payments"
+                element={<LearnerPaymentHistory />}
+              />
+              <Route
+                path="notifications"
+                element={<LearnerNotifications />}
+              />
               <Route path="feedback" element={<LearnerFeedback />} />
               <Route path="support" element={<LearnerSupport />} />
               <Route path="settings" element={<LearnerSettings />} />
             </Route>
           </Route>
 
+          {/* Teacher Portal */}
+          <Route element={<ProtectedRoute allowedRoles={['TEACHER']} />}>
+            <Route path="/teacher-dashboard" element={<TeacherLayout />}>
+              <Route index element={<TeacherDashboard />} />
+              <Route path="courses" element={<TeacherCourses />} />
+              <Route path="materials" element={<TeacherMaterials />} />
+              <Route path="assignments" element={<TeacherAssignments />} />
+              <Route path="assessments" element={<TeacherAssessments />} />
+              <Route path="progress" element={<TeacherProgress />} />
+              <Route path="profile" element={<TeacherProfile />} />
+              <Route path="students" element={<TeacherStudents />} />
+              <Route path="submissions" element={<TeacherSubmissions />} />
+              <Route path="grades" element={<TeacherGrades />} />
+              <Route path="discussions" element={<TeacherDiscussions />} />
+              <Route
+                path="notifications"
+                element={<TeacherNotifications />}
+              />
+              <Route path="reports" element={<TeacherReports />} />
+              <Route path="calendar" element={<TeacherCalendar />} />
+              <Route path="my-learning" element={<TeacherMyLearning />} />
+            </Route>
+          </Route>
+
+          {/* Instructor Preview */}
+          <Route
+            path="/instructor-preview"
+            element={<InstructorLayout />}
+          >
+            <Route index element={<InstructorDashboard />} />
+            <Route path="courses" element={<InstructorCourses />} />
+            <Route path="materials" element={<InstructorMaterials />} />
+            <Route path="lessons" element={<InstructorLessons />} />
+            <Route
+              path="assignments"
+              element={<InstructorAssignments />}
+            />
+            <Route
+              path="assessments"
+              element={<InstructorAssessments />}
+            />
+            <Route path="learners" element={<InstructorLearners />} />
+            <Route
+              path="submissions"
+              element={<InstructorSubmissions />}
+            />
+            <Route path="grades" element={<InstructorGrades />} />
+            <Route
+              path="discussions"
+              element={<InstructorDiscussions />}
+            />
+            <Route
+              path="notifications"
+              element={<InstructorNotifications />}
+            />
+            <Route path="reports" element={<InstructorReports />} />
+            <Route path="calendar" element={<InstructorCalendar />} />
+            <Route path="profile" element={<InstructorProfile />} />
+          </Route>
+
           {/* Invalid URLs */}
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </main>
-
-      {!isPanelPage && <Footer />}
+      </div>
     </>
   )
 }
