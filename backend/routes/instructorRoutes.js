@@ -1,41 +1,60 @@
 
 const express = require("express");
+const authenticateToken = require("../middleware/authMiddleware");
+const authorizeRoles = require("../middleware/roleMiddleware");
+const requirePermission = require("../middleware/permissionMiddleware");
+const instructor = require("../controllers/instructorController");
+
 const router = express.Router();
+const ownScope = async (req) => ({ ownerUserId: req.user.userId });
 
-const instructorCoursesRoutes = require("./instructorCoursesRoutes");
-const instructorMaterialsRoutes = require("./instructorMaterialsRoutes");
-const instructorLessonsRoutes = require("./instructorLessonsRoutes");
-const instructorAssignmentsRoutes = require("./instructorAssignmentsRoutes");
-const instructorAssessmentsRoutes = require("./instructorAssessmentsRoutes");
-const instructorLearnersRoutes = require("./instructorLearnersRoutes");
-const instructorSubmissionsRoutes = require("./instructorSubmissionsRoutes");
-const instructorGradesRoutes = require("./instructorGradesRoutes");
-const instructorDiscussionsRoutes = require("./instructorDiscussionsRoutes");
-const instructorNotificationsRoutes = require("./instructorNotificationsRoutes");
-const instructorReportsRoutes = require("./instructorReportsRoutes");
-const instructorCalendarRoutes = require("./instructorCalendarRoutes");
-const instructorProfileRoutes = require("./instructorProfileRoutes");
-// Instructor Courses
-router.use("/courses", instructorCoursesRoutes);
+router.use(authenticateToken, authorizeRoles("INSTRUCTOR"));
 
-// Instructor Course Materials
-router.use("/materials", instructorMaterialsRoutes);
+router.get(
+  "/courses",
+  requirePermission("instructor.courses.status.view", ownScope),
+  instructor.listMyCourses,
+);
 
-// Instructor Lessons
-router.use("/lessons", instructorLessonsRoutes);
+router.post(
+  "/courses",
+  requirePermission("instructor.courses.create", ownScope),
+  instructor.createMyCourse,
+);
 
-// Instructor Assignments
-router.use("/assignments", instructorAssignmentsRoutes);
+router.patch(
+  "/courses/:id",
+  requirePermission("instructor.courses.edit", instructor.ownCourseScope),
+  instructor.updateMyCourse,
+);
 
-// Instructor Assessments
-router.use("/assessments", instructorAssessmentsRoutes);
+router.post(
+  "/courses/:id/submit",
+  requirePermission("instructor.courses.submit_for_approval", instructor.ownCourseScope),
+  instructor.submitMyCourse,
+);
 
-router.use("/learners", instructorLearnersRoutes);
-router.use("/submissions", instructorSubmissionsRoutes);
-router.use("/grades", instructorGradesRoutes);
-router.use("/discussions", instructorDiscussionsRoutes);
-router.use("/notifications", instructorNotificationsRoutes);
-router.use("/reports", instructorReportsRoutes);
-router.use("/calendar", instructorCalendarRoutes);
-router.use("/profile", instructorProfileRoutes);
+router.get(
+  "/content",
+  requirePermission("instructor.content.manage", ownScope),
+  instructor.listMyContent,
+);
+
+router.post(
+  "/courses/:id/content",
+  requirePermission("instructor.content.manage", instructor.ownCourseScope),
+  (req, res, next) => {
+    req.body = req.body || {};
+    req.body.courseId = req.params.id;
+    next();
+  },
+  instructor.createMyContent,
+);
+
+router.get(
+  "/earnings",
+  requirePermission("instructor.earnings.view", ownScope),
+  instructor.getMyEarnings,
+);
+
 module.exports = router;

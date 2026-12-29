@@ -8,82 +8,76 @@ function AuthPage({ mode }) {
   const isRegister = mode === 'register'
   const navigate = useNavigate()
 
-  const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
+  const [success, setSuccess] = useState('')
 
   async function handleSubmit(event) {
     event.preventDefault()
-
-    setError('')
-    setSuccessMessage('')
     setLoading(true)
+    setError('')
+    setSuccess('')
 
     const formData = new FormData(event.currentTarget)
 
-    const requestData = {
+    const payload = {
       email: formData.get('email'),
       password: formData.get('password'),
     }
 
     if (isRegister) {
-      requestData.name = formData.get('name')
+      payload.name = formData.get('name')
     }
 
     try {
-      if (isRegister) {
-        await api.post('/auth/register', requestData)
+      const endpoint = isRegister
+        ? '/auth/register'
+        : '/auth/login'
 
-        setSuccessMessage(
+      const response = await api.post(endpoint, payload)
+
+      if (isRegister) {
+        setSuccess(
           'Registration successful! Please log in using your account.'
         )
-        setSubmitted(true)
         return
       }
 
-      const response = await api.post('/auth/login', requestData)
-
-      const { token, user } = response.data
+      const { token, user } = response.data || {}
 
       if (!token || !user) {
         throw new Error('Invalid login response from server.')
       }
 
-      // Save both key formats for compatibility
+      // Support both Student/Learner and Teacher/Instructor storage keys.
       localStorage.setItem('nexoraToken', token)
       localStorage.setItem('nexoraUser', JSON.stringify(user))
       localStorage.setItem('nexora_token', token)
       localStorage.setItem('nexora_user', JSON.stringify(user))
 
-      const userRoles = Array.isArray(user.roles)
+      window.dispatchEvent(new Event('nexora-auth-change'))
+
+      const roles = Array.isArray(user.roles)
         ? user.roles
-        : []
+        : user.role
+          ? [user.role]
+          : []
 
-      if (userRoles.includes('LEARNER')) {
-        navigate('/learner/dashboard', { replace: true })
-        return
-      }
-
-      if (userRoles.includes('STUDENT')) {
+      if (roles.includes('SUPER_ADMIN')) {
+        navigate('/super-admin', { replace: true })
+      } else if (roles.includes('ORGANISATION_ADMIN')) {
+        navigate('/organisation-admin', { replace: true })
+      } else if (roles.includes('STUDENT')) {
         navigate('/student/dashboard', { replace: true })
-        return
-      }
-
-      if (userRoles.includes('TEACHER')) {
+      } else if (roles.includes('LEARNER')) {
+        navigate('/learner/dashboard', { replace: true })
+      } else if (roles.includes('TEACHER')) {
         navigate('/teacher-dashboard', { replace: true })
-        return
-      }
-
-      if (userRoles.includes('INSTRUCTOR')) {
+      } else if (roles.includes('INSTRUCTOR')) {
         navigate('/instructor-preview', { replace: true })
-        return
+      } else {
+        navigate('/', { replace: true })
       }
-
-      setSuccessMessage(
-        `Welcome back, ${user.name || 'User'}! Your login was successful.`
-      )
-      setSubmitted(true)
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -126,134 +120,98 @@ function AuthPage({ mode }) {
 
       <section className="auth-panel">
         <div className="auth-panel__inner">
-          {submitted ? (
-            <div className="auth-confirmation" role="status">
-              <span>
-                <Icon name="check" size={25} />
-              </span>
+          <span className="eyebrow">
+            {isRegister ? 'A little room to grow' : 'Good to see you again'}
+          </span>
 
-              <h2>
-                {isRegister ? 'You’re on your way.' : 'Welcome back.'}
-              </h2>
+          <h2>
+            {isRegister ? 'Create your account' : 'Welcome back'}
+          </h2>
 
-              <p>{successMessage}</p>
+          <p className="auth-panel__intro">
+            {isRegister
+              ? 'Start making progress on something meaningful.'
+              : 'Pick up where your learning journey left off.'}
+          </p>
 
-              {isRegister ? (
-                <Link className="button" to="/login">
-                  Continue to Login
-                  <Icon name="arrow" size={17} />
-                </Link>
-              ) : (
-                <Link className="button" to="/">
-                  Return home
-                  <Icon name="arrow" size={17} />
-                </Link>
-              )}
-            </div>
-          ) : (
-            <>
-              <span className="eyebrow">
-                {isRegister
-                  ? 'A little room to grow'
-                  : 'Good to see you again'}
-              </span>
-
-              <h2>
-                {isRegister
-                  ? 'Create your account'
-                  : 'Welcome back'}
-              </h2>
-
-              <p className="auth-panel__intro">
-                {isRegister
-                  ? 'Start making progress on something meaningful.'
-                  : 'Pick up where your learning journey left off.'}
-              </p>
-
-              <form className="auth-form" onSubmit={handleSubmit}>
-                {isRegister && (
-                  <>
-                    <label htmlFor="auth-name">Your name</label>
-                    <input
-                      id="auth-name"
-                      name="name"
-                      type="text"
-                      autoComplete="name"
-                      placeholder="How should we address you?"
-                      required
-                    />
-                  </>
-                )}
-
-                <label htmlFor="auth-email">Email address</label>
+          <form className="auth-form" onSubmit={handleSubmit}>
+            {isRegister && (
+              <>
+                <label htmlFor="auth-name">Your name</label>
                 <input
-                  id="auth-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
+                  id="auth-name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="How should we address you?"
                   required
                 />
+              </>
+            )}
 
-                <label htmlFor="auth-password">Password</label>
-                <input
-                  id="auth-password"
-                  name="password"
-                  type="password"
-                  autoComplete={
-                    isRegister
-                      ? 'new-password'
-                      : 'current-password'
-                  }
-                  placeholder="At least 8 characters"
-                  minLength="8"
-                  required
-                />
+            <label htmlFor="auth-email">Email address</label>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              required
+            />
 
-                {!isRegister && (
-                  <a
-                    className="auth-form__forgot"
-                    href="mailto:hello@learnova.example?subject=Password%20help"
-                  >
-                    Need help signing in?
-                  </a>
-                )}
+            <label htmlFor="auth-password">Password</label>
+            <input
+              id="auth-password"
+              name="password"
+              type="password"
+              autoComplete={
+                isRegister ? 'new-password' : 'current-password'
+              }
+              placeholder="At least 8 characters"
+              minLength="8"
+              required
+            />
 
-                {error && (
-                  <p role="alert" style={{ color: '#B42318' }}>
-                    {error}
-                  </p>
-                )}
+            {!isRegister && (
+              <Link className="auth-form__forgot" to="/forgot-password">
+                Forgot your password?
+              </Link>
+            )}
 
-                <button
-                  className="button auth-form__submit"
-                  type="submit"
-                  disabled={loading}
-                >
-                  {loading
-                    ? 'Please wait...'
-                    : isRegister
-                      ? 'Create account'
-                      : 'Log in'}
-
-                  {!loading && <Icon name="arrow" size={17} />}
-                </button>
-              </form>
-
-              <p className="auth-switch">
-                {isRegister
-                  ? 'Already have an account?'
-                  : 'New to NEXORA?'}{' '}
-                <Link to={isRegister ? '/login' : '/register'}>
-                  {isRegister ? 'Log in' : 'Create an account'}
-                </Link>
+            {error && (
+              <p role="alert" style={{ color: '#B42318' }}>
+                {error}
               </p>
+            )}
 
-              <p className="auth-preview-note">
-                Secure authentication powered by NEXORA.
-              </p>
-            </>
-          )}
+            {success && <p role="status">{success}</p>}
+
+            <button
+              className="button auth-form__submit"
+              type="submit"
+              disabled={loading}
+            >
+              {loading
+                ? 'Please wait...'
+                : isRegister
+                  ? 'Create account'
+                  : 'Log in'}
+              <Icon name="arrow" size={17} />
+            </button>
+          </form>
+
+          <p className="auth-switch">
+            {isRegister
+              ? 'Already have an account?'
+              : 'New to NEXORA?'}{' '}
+            <Link to={isRegister ? '/login' : '/register'}>
+              {isRegister ? 'Log in' : 'Create an account'}
+            </Link>
+          </p>
+
+          <p className="auth-preview-note">
+            Secure authentication powered by NEXORA.
+          </p>
         </div>
       </section>
     </div>

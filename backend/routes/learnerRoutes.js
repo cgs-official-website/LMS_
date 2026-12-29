@@ -47,7 +47,7 @@ router.get(
                   slug: true,
                   level: true,
                   thumbnailUrl: true,
-                  category: {
+                  courseCategory: {
                     select: {
                       name: true,
                     },
@@ -149,7 +149,7 @@ router.get(
           enrolmentId: enrolment.id,
           title: enrolment.course.title,
           slug: enrolment.course.slug,
-          category: enrolment.course.category?.name || "General",
+          category: enrolment.course.courseCategory?.name || "General",
           level: enrolment.course.level,
           thumbnailUrl: enrolment.course.thumbnailUrl,
           instructorName:

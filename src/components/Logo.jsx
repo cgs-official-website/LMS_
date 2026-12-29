@@ -1,4 +1,3 @@
-
 import { Link } from 'react-router-dom'
 
 function Logo({ light = false }) {
@@ -11,8 +10,9 @@ function Logo({ light = false }) {
       <img
         className="brand__image"
         src="/nexora-logo.png.webp"
-        alt="NEXORA"
+        alt=""
       />
+      <span className="brand__name" aria-hidden="true">NEXORA</span>
     </Link>
   )
 }

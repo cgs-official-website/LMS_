@@ -42,7 +42,7 @@ router.get(
       }
 
       if (category && category.trim()) {
-        where.category = {
+        where.courseCategory = {
           slug: category.trim(),
           isActive: true,
         };
@@ -72,7 +72,7 @@ router.get(
             level: true,
             accessType: true,
             thumbnailUrl: true,
-            category: {
+            courseCategory: {
               select: {
                 id: true,
                 name: true,
@@ -130,16 +130,20 @@ router.get(
         }),
       ]);
 
-      const formattedCourses = courses.map((course) => ({
-        ...course,
-        packages: course.packages.map((pkg) => ({
-          ...pkg,
-          price: Number(pkg.price),
-        })),
-        instructorNames: course.instructors.map(
-          (item) => item.instructor.name
-        ),
-      }));
+      const formattedCourses = courses.map((course) => {
+        const { courseCategory, ...courseData } = course;
+        return {
+          ...courseData,
+          category: courseCategory,
+          packages: course.packages.map((pkg) => ({
+            ...pkg,
+            price: Number(pkg.price),
+          })),
+          instructorNames: course.instructors.map(
+            (item) => item.instructor.name
+          ),
+        };
+      });
 
       return res.status(200).json({
         message: "Courses retrieved successfully",
@@ -188,7 +192,7 @@ router.get(
           accessType: true,
           thumbnailUrl: true,
 
-          category: {
+          courseCategory: {
             select: {
               id: true,
               name: true,
@@ -231,10 +235,13 @@ router.get(
         });
       }
 
+      const { courseCategory, ...courseData } = course;
+
       return res.status(200).json({
         message: "Course details retrieved successfully",
         course: {
-          ...course,
+          ...courseData,
+          category: courseCategory,
           packages: course.packages.map((pkg) => ({
             ...pkg,
             price: Number(pkg.price),

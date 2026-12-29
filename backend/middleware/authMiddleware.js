@@ -1,8 +1,7 @@
-
-const jwt = require("jsonwebtoken");
+﻿const jwt = require("jsonwebtoken");
 const prisma = require("../prisma");
 
-const authenticateToken = (req, res, next) => {
+const authenticateToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.split(" ")[1];
 
@@ -14,11 +13,46 @@ const authenticateToken = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    if (!decoded.userId) {
+      return res.status(403).json({
+        message: "Invalid or expired token",
+      });
+    }
+
+    const activeUser = await prisma.user.findFirst({
+      where: {
+        id: decoded.userId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!activeUser) {
+      return res.status(403).json({
+        message: "Your account is inactive or no longer exists.",
+      });
+    }
+
     req.user = decoded;
     next();
   } catch (error) {
-    return res.status(403).json({
-      message: "Invalid or expired token",
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError" ||
+      error.name === "NotBeforeError"
+    ) {
+      return res.status(403).json({
+        message: "Invalid or expired token",
+      });
+    }
+
+    console.error("Authentication error:", error);
+
+    return res.status(500).json({
+      message: "Unable to verify authentication",
     });
   }
 };
@@ -64,7 +98,7 @@ const authorizeRoles = (...allowedRoles) => {
   };
 };
 
-// Supports both direct imports and destructured imports
+// Supports direct imports and destructured imports.
 module.exports = authenticateToken;
 module.exports.authenticateToken = authenticateToken;
 module.exports.authorizeRoles = authorizeRoles;

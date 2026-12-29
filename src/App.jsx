@@ -1,9 +1,12 @@
+﻿
 import { useLayoutEffect } from 'react'
 import {
   Route,
   Routes,
   useLocation,
+  Link,
   Outlet,
+  Navigate,
 } from 'react-router-dom'
 
 import Navbar from './components/Navbar.jsx'
@@ -18,6 +21,15 @@ import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import CertificateVerification from './pages/CertificateVerification.jsx'
 import NotFound from './pages/NotFound.jsx'
+
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
+import PricingPage from './pages/PricingPage.jsx'
+import InstructorApplicationPage from './pages/InstructorApplicationPage.jsx'
+import InstructorActivationPage from './pages/InstructorActivationPage.jsx'
+import OrganisationApplicationPage from './pages/OrganisationApplicationPage.jsx'
+import OrganisationAdminActivationPage from './pages/OrganisationAdminActivationPage.jsx'
+import MessagesPage from './pages/MessagesPage.jsx'
 
 // Student Panel
 import StudentDashboard from './panels/student/StudentDashboard.jsx'
@@ -98,6 +110,30 @@ import TeacherReports from './dashboards/TeacherReports.jsx'
 import TeacherCalendar from './dashboards/TeacherCalendar.jsx'
 import TeacherMyLearning from './dashboards/TeacherMyLearning.jsx'
 
+// Super Admin Panel
+import SuperAdminLayout from './super-admin/layouts/SuperAdminLayout.jsx'
+import DashboardPage from './super-admin/pages/DashboardPage.jsx'
+import OrganisationsPage from './super-admin/pages/OrganisationsPage.jsx'
+import UsersPage from './super-admin/layouts/UsersPage.jsx'
+import InstructorManagementPage from './super-admin/pages/InstructorManagementPage.jsx'
+import ProfilePage from './super-admin/pages/ProfilePage.jsx'
+import NotificationsPage from './super-admin/pages/NotificationsPage.jsx'
+import RolesPermissionsPage from './super-admin/pages/RolesPermissionsPage.jsx'
+import OrganisationApplicationsPage from './super-admin/pages/OrganisationApplicationsPage.jsx'
+
+import {
+  CoursesPage as SuperAdminCoursesPage,
+  PlansPage,
+  SubscriptionsPage,
+  PaymentsPage,
+  ContentPage,
+  AssessmentsPage,
+  AnalyticsPage,
+  SupportPage,
+  SettingsPage,
+  EmailTemplatesPage,
+} from './super-admin/pages/ModulePages.jsx'
+
 import './App.css'
 
 function PublicLayout() {
@@ -128,147 +164,352 @@ function ScrollToRoute() {
   return null
 }
 
+function getStoredUser() {
+  try {
+    const stored =
+      localStorage.getItem('nexoraUser') ||
+      localStorage.getItem('nexora_user')
+
+    return stored ? JSON.parse(stored) : null
+  } catch {
+    return null
+  }
+}
+
+const ROLE_DASHBOARDS = [
+  ['SUPER_ADMIN', '/super-admin'],
+  ['INSTRUCTOR', '/instructor-preview'],
+  ['TEACHER', '/teacher-dashboard'],
+  ['ORGANISATION_ADMIN', '/organisation-admin'],
+  ['STUDENT', '/student/dashboard'],
+  ['LEARNER', '/learner/dashboard'],
+]
+
+function RoleHome() {
+  const user = getStoredUser()
+  const roles = Array.isArray(user?.roles) ? user.roles : []
+
+  const dashboard = ROLE_DASHBOARDS.find(([role]) =>
+    roles.includes(role)
+  )
+
+  return dashboard ? (
+    <Navigate to={dashboard[1]} replace />
+  ) : (
+    <HomePage />
+  )
+}
+
 function App() {
+  const location = useLocation()
+  const isSuperAdmin = location.pathname.startsWith('/super-admin')
+
   return (
     <>
       <ScrollToRoute />
 
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
+      {!isSuperAdmin && (
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+      )}
 
-      <div id="main-content">
-        <Routes>
-          {/* Public Website */}
-          <Route element={<PublicLayout />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/courses" element={<CoursesPage />} />
-            <Route
-              path="/courses/:courseSlug"
-              element={<CourseDetailPage />}
+      <Routes>
+        {/* Public website and application pages */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<RoleHome />} />
+
+          <Route path="/courses" element={<CoursesPage />} />
+          <Route
+            path="/courses/:courseSlug"
+            element={<CourseDetailPage />}
+          />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/forgot-password"
+            element={<ForgotPasswordPage />}
+          />
+          <Route
+            path="/reset-password"
+            element={<ResetPasswordPage />}
+          />
+
+          <Route
+            path="/verify-certificate"
+            element={<CertificateVerification />}
+          />
+
+          <Route
+            path="/become-an-instructor"
+            element={<InstructorApplicationPage />}
+          />
+          <Route
+            path="/activate-instructor"
+            element={<InstructorActivationPage />}
+          />
+          <Route
+            path="/organisation-application"
+            element={<OrganisationApplicationPage />}
+          />
+          <Route
+            path="/activate-organisation-admin"
+            element={<OrganisationAdminActivationPage />}
+          />
+
+          {/* Organisation Admin placeholder */}
+          <Route
+            path="/organisation-admin"
+            element={
+              <section className="section">
+                <div className="container empty-results">
+                  <h1>Organisation Admin</h1>
+                  <p>
+                    The Organisation Admin panel is being connected.
+                    Please check back soon.
+                  </p>
+                </div>
+              </section>
+            }
+          />
+        </Route>
+
+        {/* Shared messages page */}
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={[
+                'LEARNER',
+                'INSTRUCTOR',
+                'ORGANISATION_ADMIN',
+                'TEACHER',
+                'STUDENT',
+              ]}
             />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+          }
+        >
+          <Route
+            path="/messages"
+            element={<MessagesPage />}
+          />
+        </Route>
+
+        {/* Super Admin portal */}
+        <Route
+          element={
+            <ProtectedRoute allowedRoles={['SUPER_ADMIN']} />
+          }
+        >
+          <Route
+            path="/super-admin"
+            element={<SuperAdminLayout />}
+          >
+            <Route index element={<DashboardPage />} />
             <Route
-              path="/verify-certificate"
-              element={<CertificateVerification />}
+              path="organisations"
+              element={<OrganisationsPage />}
+            />
+            <Route
+              path="organisation-applications"
+              element={<OrganisationApplicationsPage />}
+            />
+            <Route path="users" element={<UsersPage />} />
+            <Route
+              path="courses"
+              element={<SuperAdminCoursesPage />}
+            />
+            <Route path="plans" element={<PlansPage />} />
+            <Route
+              path="subscriptions"
+              element={<SubscriptionsPage />}
+            />
+            <Route path="payments" element={<PaymentsPage />} />
+            <Route
+              path="instructors"
+              element={<InstructorManagementPage />}
+            />
+            <Route path="content" element={<ContentPage />} />
+            <Route
+              path="notifications"
+              element={<NotificationsPage />}
+            />
+            <Route
+              path="assessments"
+              element={<AssessmentsPage />}
+            />
+            <Route
+              path="roles-permissions"
+              element={<RolesPermissionsPage />}
+            />
+            <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="support" element={<SupportPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route
+              path="email-templates"
+              element={<EmailTemplatesPage />}
+            />
+            <Route path="profile" element={<ProfilePage />} />
+          </Route>
+        </Route>
+
+        {/* Student Panel */}
+        <Route
+          element={<ProtectedRoute allowedRoles={['STUDENT']} />}
+        >
+          <Route path="/student" element={<StudentLayout />}>
+            <Route index element={<StudentDashboard />} />
+            <Route path="dashboard" element={<StudentDashboard />} />
+            <Route path="profile" element={<StudentProfile />} />
+            <Route path="subjects" element={<StudentSubjects />} />
+            <Route path="timetable" element={<StudentTimetable />} />
+            <Route
+              path="study-materials"
+              element={<StudentStudyMaterials />}
+            />
+            <Route
+              path="assessments"
+              element={<StudentAssessment />}
+            />
+            <Route
+              path="assignments"
+              element={<StudentAssignments />}
+            />
+            <Route
+              path="examinations"
+              element={<StudentExaminations />}
+            />
+            <Route path="results" element={<StudentResults />} />
+            <Route
+              path="announcements"
+              element={<StudentAnnouncements />}
+            />
+            <Route path="calendar" element={<StudentCalendar />} />
+            <Route path="analytics" element={<StudentAnalytics />} />
+            <Route
+              path="notifications"
+              element={<StudentNotifications />}
+            />
+            <Route
+              path="faculty-communication"
+              element={<StudentFacultyCommunication />}
+            />
+            <Route path="feedback" element={<StudentFeedback />} />
+          </Route>
+        </Route>
+
+        {/* Learner Panel */}
+        <Route
+          element={<ProtectedRoute allowedRoles={['LEARNER']} />}
+        >
+          <Route path="/learner" element={<LearnerLayout />}>
+            <Route index element={<LearnerDashboard />} />
+            <Route path="dashboard" element={<LearnerDashboard />} />
+            <Route path="profile" element={<LearnerProfile />} />
+            <Route path="courses" element={<ExploreCourses />} />
+            <Route
+              path="courses/:courseId"
+              element={<CourseDetails />}
+            />
+            <Route path="my-learning" element={<MyLearning />} />
+            <Route
+              path="learn/:courseId"
+              element={<LearningInterface />}
+            />
+            <Route path="wishlist" element={<LearnerWishlist />} />
+            <Route
+              path="continue-learning"
+              element={<LearnerContinueLearning />}
+            />
+            <Route
+              path="assignments"
+              element={<LearnerAssignments />}
+            />
+            <Route
+              path="examinations"
+              element={<LearnerExaminations />}
+            />
+            <Route path="results" element={<LearnerResults />} />
+            <Route path="progress" element={<LearnerProgress />} />
+            <Route
+              path="certificates"
+              element={<LearnerCertificates />}
+            />
+            <Route
+              path="study-planner"
+              element={<LearnerStudyPlanner />}
+            />
+            <Route path="skills" element={<LearnerSkills />} />
+            <Route path="goals" element={<LearnerGoals />} />
+            <Route path="packages" element={<LearnerPackages />} />
+            <Route
+              path="purchase-history"
+              element={<LearnerPurchaseHistory />}
+            />
+            <Route
+              path="payments"
+              element={<LearnerPaymentHistory />}
+            />
+            <Route
+              path="notifications"
+              element={<LearnerNotifications />}
+            />
+            <Route path="feedback" element={<LearnerFeedback />} />
+            <Route path="support" element={<LearnerSupport />} />
+            <Route path="settings" element={<LearnerSettings />} />
+          </Route>
+        </Route>
+
+        {/* Teacher portal */}
+        <Route
+          element={<ProtectedRoute allowedRoles={['TEACHER']} />}
+        >
+          <Route
+            path="/teacher-dashboard"
+            element={<TeacherLayout />}
+          >
+            <Route index element={<TeacherDashboard />} />
+            <Route path="courses" element={<TeacherCourses />} />
+            <Route path="materials" element={<TeacherMaterials />} />
+            <Route
+              path="assignments"
+              element={<TeacherAssignments />}
+            />
+            <Route
+              path="assessments"
+              element={<TeacherAssessments />}
+            />
+            <Route path="progress" element={<TeacherProgress />} />
+            <Route path="profile" element={<TeacherProfile />} />
+            <Route path="students" element={<TeacherStudents />} />
+            <Route
+              path="submissions"
+              element={<TeacherSubmissions />}
+            />
+            <Route path="grades" element={<TeacherGrades />} />
+            <Route
+              path="discussions"
+              element={<TeacherDiscussions />}
+            />
+            <Route
+              path="notifications"
+              element={<TeacherNotifications />}
+            />
+            <Route path="reports" element={<TeacherReports />} />
+            <Route path="calendar" element={<TeacherCalendar />} />
+            <Route
+              path="my-learning"
+              element={<TeacherMyLearning />}
             />
           </Route>
+        </Route>
 
-          {/* Student Panel */}
-          <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
-            <Route path="/student" element={<StudentLayout />}>
-              <Route index element={<StudentDashboard />} />
-              <Route path="dashboard" element={<StudentDashboard />} />
-              <Route path="profile" element={<StudentProfile />} />
-              <Route path="subjects" element={<StudentSubjects />} />
-              <Route path="timetable" element={<StudentTimetable />} />
-              <Route
-                path="study-materials"
-                element={<StudentStudyMaterials />}
-              />
-              <Route path="assessments" element={<StudentAssessment />} />
-              <Route path="assignments" element={<StudentAssignments />} />
-              <Route path="examinations" element={<StudentExaminations />} />
-              <Route path="results" element={<StudentResults />} />
-              <Route
-                path="announcements"
-                element={<StudentAnnouncements />}
-              />
-              <Route path="calendar" element={<StudentCalendar />} />
-              <Route path="analytics" element={<StudentAnalytics />} />
-              <Route
-                path="notifications"
-                element={<StudentNotifications />}
-              />
-              <Route
-                path="faculty-communication"
-                element={<StudentFacultyCommunication />}
-              />
-              <Route path="feedback" element={<StudentFeedback />} />
-            </Route>
-          </Route>
-
-          {/* Learner Panel */}
-          <Route element={<ProtectedRoute allowedRoles={['LEARNER']} />}>
-            <Route path="/learner" element={<LearnerLayout />}>
-              <Route index element={<LearnerDashboard />} />
-              <Route path="dashboard" element={<LearnerDashboard />} />
-              <Route path="profile" element={<LearnerProfile />} />
-              <Route path="courses" element={<ExploreCourses />} />
-              <Route
-                path="courses/:courseId"
-                element={<CourseDetails />}
-              />
-              <Route path="my-learning" element={<MyLearning />} />
-              <Route
-                path="learn/:courseId"
-                element={<LearningInterface />}
-              />
-              <Route path="wishlist" element={<LearnerWishlist />} />
-              <Route
-                path="continue-learning"
-                element={<LearnerContinueLearning />}
-              />
-              <Route path="assignments" element={<LearnerAssignments />} />
-              <Route path="examinations" element={<LearnerExaminations />} />
-              <Route path="results" element={<LearnerResults />} />
-              <Route path="progress" element={<LearnerProgress />} />
-              <Route
-                path="certificates"
-                element={<LearnerCertificates />}
-              />
-              <Route
-                path="study-planner"
-                element={<LearnerStudyPlanner />}
-              />
-              <Route path="skills" element={<LearnerSkills />} />
-              <Route path="goals" element={<LearnerGoals />} />
-              <Route path="packages" element={<LearnerPackages />} />
-              <Route
-                path="purchase-history"
-                element={<LearnerPurchaseHistory />}
-              />
-              <Route
-                path="payments"
-                element={<LearnerPaymentHistory />}
-              />
-              <Route
-                path="notifications"
-                element={<LearnerNotifications />}
-              />
-              <Route path="feedback" element={<LearnerFeedback />} />
-              <Route path="support" element={<LearnerSupport />} />
-              <Route path="settings" element={<LearnerSettings />} />
-            </Route>
-          </Route>
-
-          {/* Teacher Portal */}
-          <Route element={<ProtectedRoute allowedRoles={['TEACHER']} />}>
-            <Route path="/teacher-dashboard" element={<TeacherLayout />}>
-              <Route index element={<TeacherDashboard />} />
-              <Route path="courses" element={<TeacherCourses />} />
-              <Route path="materials" element={<TeacherMaterials />} />
-              <Route path="assignments" element={<TeacherAssignments />} />
-              <Route path="assessments" element={<TeacherAssessments />} />
-              <Route path="progress" element={<TeacherProgress />} />
-              <Route path="profile" element={<TeacherProfile />} />
-              <Route path="students" element={<TeacherStudents />} />
-              <Route path="submissions" element={<TeacherSubmissions />} />
-              <Route path="grades" element={<TeacherGrades />} />
-              <Route path="discussions" element={<TeacherDiscussions />} />
-              <Route
-                path="notifications"
-                element={<TeacherNotifications />}
-              />
-              <Route path="reports" element={<TeacherReports />} />
-              <Route path="calendar" element={<TeacherCalendar />} />
-              <Route path="my-learning" element={<TeacherMyLearning />} />
-            </Route>
-          </Route>
-
-          {/* Instructor Preview */}
+        {/* Instructor portal */}
+        <Route
+          element={<ProtectedRoute allowedRoles={['INSTRUCTOR']} />}
+        >
           <Route
             path="/instructor-preview"
             element={<InstructorLayout />}
@@ -302,12 +543,13 @@ function App() {
             <Route path="reports" element={<InstructorReports />} />
             <Route path="calendar" element={<InstructorCalendar />} />
             <Route path="profile" element={<InstructorProfile />} />
+            <Route path="messages" element={<MessagesPage />} />
           </Route>
+        </Route>
 
-          {/* Invalid URLs */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </div>
+        {/* Invalid URLs */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
     </>
   )
 }

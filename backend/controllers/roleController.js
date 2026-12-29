@@ -35,18 +35,27 @@ const assignRole = async (req, res) => {
       });
     }
 
-    const assignment = await prisma.userRoleAssignment.upsert({
-      where: {
-        userId_role: {
-          userId,
-          role,
+    const assignment = await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.userRoleAssignment.findUnique({
+        where: { userId_role: { userId, role } },
+      });
+      if (existing) return existing;
+
+      const created = await transaction.userRoleAssignment.create({
+        data: { userId, role },
+      });
+      await transaction.auditLog.create({
+        data: {
+          actorId: req.user.userId,
+          targetUserId: userId,
+          action: "USER_ROLE_ASSIGNED",
+          resourceType: "UserRoleAssignment",
+          resourceId: created.id,
+          after: { role },
+          ipAddress: req.ip,
         },
-      },
-      update: {},
-      create: {
-        userId,
-        role,
-      },
+      });
+      return created;
     });
 
     return res.status(200).json({

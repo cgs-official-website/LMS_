@@ -18,6 +18,7 @@ function InstructorLayout() {
     { label: 'Grade Management', path: '/instructor-preview/grades', icon: 'chart' },
     { label: 'Discussions', path: '/instructor-preview/discussions', icon: 'message-circle' },
     { label: 'Notifications', path: '/instructor-preview/notifications', icon: 'mail' },
+    { label: 'Messages', path: '/instructor-preview/messages', icon: 'message-circle' },
     { label: 'Reports & Analytics', path: '/instructor-preview/reports', icon: 'chart' },
     { label: 'Calendar & Schedule', path: '/instructor-preview/calendar', icon: 'clock' },
     { label: 'My Profile', path: '/instructor-preview/profile', icon: 'users' },

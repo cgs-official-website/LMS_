@@ -18,10 +18,10 @@ router.get(
     try {
       const purchases = await prisma.coursePurchase.findMany({
         where: {
-          userId: req.user.userId,
-          transactions: {
+          learnerId: req.user.userId,
+          payments: {
             some: {
-              gatewayReference: {
+              providerReference: {
                 not: null,
               },
             },
@@ -38,7 +38,7 @@ router.get(
               },
             },
           },
-          transactions: {
+          payments: {
             orderBy: {
               createdAt: "desc",
             },
@@ -208,7 +208,7 @@ router.post(
       const purchase = await prisma.$transaction(async (tx) => {
         const newPurchase = await tx.coursePurchase.create({
           data: {
-            userId: req.user.userId,
+            learnerId: req.user.userId,
             packageId: coursePackage.id,
             amount: coursePackage.price,
             status: "PENDING",
@@ -217,10 +217,10 @@ router.post(
 
         await tx.paymentTransaction.create({
           data: {
-            purchaseId: newPurchase.id,
+            coursePurchaseId: newPurchase.id,
             amount: coursePackage.price,
             status: "PENDING",
-            gatewayReference: utr,
+            providerReference: utr,
           },
         });
 

@@ -17,7 +17,7 @@ router.get("/", async (req, res) => {
 
     const purchases = await prisma.coursePurchase.findMany({
       where: {
-        userId,
+        learnerId: userId,
         coursePackage: {
           course: {
             is: {
@@ -37,7 +37,7 @@ router.get("/", async (req, res) => {
             },
           },
         },
-        transactions: {
+        payments: {
           orderBy: {
             createdAt: "desc",
           },
@@ -55,9 +55,9 @@ router.get("/", async (req, res) => {
       amount: purchase.amount.toString(),
       purchaseStatus: purchase.status,
       purchaseDate: purchase.createdAt,
-      transactions: purchase.transactions.map((transaction) => ({
+      transactions: purchase.payments.map((transaction) => ({
         transactionId: transaction.id,
-        gatewayReference: transaction.gatewayReference,
+        gatewayReference: transaction.providerReference,
         amount: transaction.amount.toString(),
         status: transaction.status,
         paymentDate: transaction.createdAt,

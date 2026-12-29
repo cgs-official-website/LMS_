@@ -130,7 +130,7 @@ router.get(
               level: true,
               accessType: true,
               thumbnailUrl: true,
-              category: {
+              courseCategory: {
                 select: {
                   name: true,
                 },
@@ -143,10 +143,18 @@ router.get(
         },
       });
 
+      const formattedEnrolments = enrolments.map((enrolment) => {
+        const { courseCategory, ...course } = enrolment.course;
+        return {
+          ...enrolment,
+          course: { ...course, category: courseCategory },
+        };
+      });
+
       return res.status(200).json({
         message: "My learning courses retrieved successfully.",
         totalCourses: enrolments.length,
-        enrolments,
+        enrolments: formattedEnrolments,
       });
 
     } catch (error) {

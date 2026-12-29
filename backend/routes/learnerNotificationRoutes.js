@@ -16,7 +16,7 @@ router.get("/", async (req, res) => {
   try {
     const userId = req.user.userId;
 
-    const notifications = await prisma.notification.findMany({
+    const notifications = await prisma.userNotification.findMany({
       where: {
         userId,
       },
@@ -49,7 +49,7 @@ router.patch("/:notificationId/read", async (req, res) => {
     const userId = req.user.userId;
     const { notificationId } = req.params;
 
-    const notification = await prisma.notification.findFirst({
+    const notification = await prisma.userNotification.findFirst({
       where: {
         id: notificationId,
         userId,
@@ -62,7 +62,7 @@ router.patch("/:notificationId/read", async (req, res) => {
       });
     }
 
-    const updatedNotification = await prisma.notification.update({
+    const updatedNotification = await prisma.userNotification.update({
       where: {
         id: notificationId,
       },

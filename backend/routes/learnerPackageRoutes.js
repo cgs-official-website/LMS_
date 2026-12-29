@@ -40,7 +40,7 @@ router.get(
         }),
 
         prisma.coursePurchase.findMany({
-          where: { userId },
+          where: { learnerId: userId },
           include: {
             coursePackage: {
               include: {
@@ -52,7 +52,7 @@ router.get(
                 },
               },
             },
-            transactions: {
+            payments: {
               orderBy: { createdAt: "desc" },
             },
             enrolments: {

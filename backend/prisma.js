@@ -8,3 +8,4 @@ console.log("Prisma Client delegates:", Object.keys(prisma).filter(
 ));
 
 module.exports = prisma;
+

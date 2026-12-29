@@ -21,7 +21,7 @@ const getStudentNotifications = async (req, res) => {
       });
     }
 
-    const notifications = await prisma.notification.findMany({
+    const notifications = await prisma.userNotification.findMany({
       where: {
         userId,
       },
@@ -53,7 +53,7 @@ const markStudentNotificationAsRead = async (req, res) => {
     const userId = req.user.userId;
     const { notificationId } = req.params;
 
-    const notification = await prisma.notification.findFirst({
+    const notification = await prisma.userNotification.findFirst({
       where: {
         id: notificationId,
         userId,
@@ -66,7 +66,7 @@ const markStudentNotificationAsRead = async (req, res) => {
       });
     }
 
-    const updatedNotification = await prisma.notification.update({
+    const updatedNotification = await prisma.userNotification.update({
       where: {
         id: notificationId,
       },
