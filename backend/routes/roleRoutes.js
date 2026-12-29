@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { assignRole } = require("../controllers/roleController");
-const authenticateToken = require("../middleware/authMiddleware");
+const {authenticateToken} = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
 
 router.post(

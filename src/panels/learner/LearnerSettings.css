@@ -1,0 +1,365 @@
+.learner-settings-page {
+  padding: 28px;
+  color: #302333;
+}
+
+.settings-header {
+  margin-bottom: 25px;
+}
+
+.settings-header h1 {
+  color: #493347;
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+.settings-header p {
+  color: #5F535C;
+  font-size: 14px;
+}
+
+.settings-container {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.settings-sidebar,
+.settings-content {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.settings-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-sidebar button {
+  text-align: left;
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #5F535C;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.settings-sidebar button:hover {
+  background: #F7F1EC;
+  color: #493347;
+}
+
+.settings-sidebar button.active {
+  background: #493347;
+  color: #FFFFFF;
+}
+
+.settings-content {
+  min-height: 380px;
+}
+
+.settings-content h2 {
+  color: #493347;
+  font-size: 21px;
+  margin-bottom: 10px;
+}
+
+.settings-content > div > p {
+  color: #5F535C;
+  font-size: 14px;
+  margin-bottom: 22px;
+}
+
+.settings-placeholder {
+  background: #F7F1EC;
+  border-radius: 9px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.settings-password-form {
+  max-width: 450px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 25px;
+}
+
+.settings-password-form label {
+  color: #493347;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.settings-password-form input {
+  padding: 12px;
+  border: 1px solid #D9C8BD;
+  border-radius: 8px;
+  outline: none;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
+.settings-password-form input:focus {
+  border-color: #C9825B;
+}
+
+.settings-password-form button {
+  background: #493347;
+  color: #FFFFFF;
+  border: none;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-password-form button:hover {
+  background: #60465A;
+}
+
+.settings-password-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.settings-success,
+.settings-error {
+  padding: 12px;
+  border-radius: 8px;
+  margin: 15px 0;
+  font-size: 14px;
+}
+
+.settings-success {
+  background: #E8F3E8;
+  color: #285B35;
+}
+
+.settings-error {
+  background: #FCE9E7;
+  color: #9B3028;
+}
+
+@media (max-width: 750px) {
+  .settings-container {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 500px) {
+  .learner-settings-page {
+    padding: 16px;
+  }
+
+  .settings-sidebar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.notification-preferences-form {
+  margin-top: 20px;
+}
+
+.notification-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 5px;
+  border-bottom: 1px solid #D9C8BD;
+}
+
+.notification-option-info h3 {
+  color: #493347;
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+
+.notification-option-info p {
+  color: #5F535C;
+  font-size: 13px;
+  margin: 0;
+}
+
+.notification-toggle {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.notification-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.notification-toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: #D9C8BD;
+  border-radius: 24px;
+  transition: 0.3s;
+}
+
+.notification-toggle-slider::before {
+  content: "";
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+
+.notification-toggle input:checked + .notification-toggle-slider {
+  background: #493347;
+}
+
+.notification-toggle input:checked + .notification-toggle-slider::before {
+  transform: translateX(22px);
+}
+
+.notification-toggle input:focus-visible + .notification-toggle-slider {
+  outline: 2px solid #C9825B;
+  outline-offset: 3px;
+}
+
+.settings-save-btn {
+  margin-top: 24px;
+  background: #493347;
+  color: white;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.settings-save-btn:hover {
+  background: #60465A;
+}
+
+.settings-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* Learning Preferences */
+
+.settings-content select,
+.settings-content input[type="number"] {
+  width: 100%;
+  padding: 12px 14px;
+  margin: 8px 0 20px;
+  border: 1px solid #D9C8BD;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #302333;
+  font-size: 14px;
+  outline: none;
+}
+
+.settings-content select:focus,
+.settings-content input[type="number"]:focus {
+  border-color: #493347;
+  box-shadow: 0 0 0 2px rgba(73, 51, 71, 0.1);
+}
+
+.settings-content label {
+  display: block;
+  margin-top: 12px;
+  color: #302333;
+  font-weight: 600;
+}
+
+.settings-content .settings-save-btn {
+  background: #493347;
+  color: #FFFFFF;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.settings-content .settings-save-btn:hover {
+  background: #60465A;
+}
+
+.settings-content .settings-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* Privacy Settings */
+
+.privacy-profile-option {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.privacy-profile-option label {
+  display: block;
+  color: #302333;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.privacy-profile-option p {
+  color: #5F535C;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.privacy-profile-option select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #D9C8BD;
+  border-radius: 8px;
+  background: #F7F1EC;
+  color: #302333;
+  font-size: 14px;
+  outline: none;
+}
+
+.privacy-profile-option select:focus {
+  border-color: #493347;
+  box-shadow: 0 0 0 2px rgba(73, 51, 71, 0.1);
+}
+
+.settings-success {
+  background: #EAF5EC;
+  color: #256338;
+  padding: 12px 15px;
+  border-radius: 8px;
+  margin: 15px 0;
+  font-size: 14px;
+}
+
+.settings-error {
+  background: #FCECEC;
+  color: #A52A2A;
+  padding: 12px 15px;
+  border-radius: 8px;
+  margin: 15px 0;
+  font-size: 14px;
+}

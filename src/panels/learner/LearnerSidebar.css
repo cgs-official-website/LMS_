@@ -1,0 +1,123 @@
+
+.learner-sidebar {
+  width: 260px;
+  min-width: 260px;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  background: #493347;
+  color: #F7F1EC;
+  overflow-y: auto;
+  z-index: 1000;
+  scrollbar-width: thin;
+}
+
+.learner-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 25px 22px;
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+
+.learner-brand-logo {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #F7F1EC;
+  color: #493347;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.learner-sidebar-brand h2 {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: 1px;
+}
+
+.learner-sidebar-brand span {
+  display: block;
+  margin-top: 4px;
+  color: #D9C8BD;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.learner-sidebar-nav {
+  flex: 1;
+  padding: 18px 14px;
+}
+
+.learner-menu-group {
+  margin-bottom: 24px;
+}
+
+.learner-menu-title {
+  padding: 0 12px;
+  margin: 0 0 10px;
+  color: #D9C8BD;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+
+.learner-menu-link,
+.learner-logout-button {
+  width: 100%;
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 12px;
+  margin: 3px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #F7F1EC;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.learner-menu-link:hover,
+.learner-logout-button:hover {
+  background: #60465A;
+}
+
+.learner-menu-link.active {
+  background: #C9825B;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.learner-menu-icon {
+  width: 20px;
+  display: inline-flex;
+  justify-content: center;
+  font-size: 17px;
+}
+
+.learner-sidebar-bottom {
+  padding: 14px;
+  border-top: 1px solid rgba(255,255,255,0.12);
+}
+
+.learner-logout-button {
+  color: #F2B8A0;
+}
+
+@media (max-width: 768px) {
+  .learner-sidebar {
+    width: 230px;
+    min-width: 230px;
+  }
+}

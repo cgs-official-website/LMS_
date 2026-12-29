@@ -1,3 +1,4 @@
+
 const prisma = require("../prisma");
 const bcrypt = require("bcryptjs");
 
@@ -32,11 +33,17 @@ const createUser = async (req, res) => {
         message: "Name, email and password cannot be empty",
       });
     }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return res.status(400).json({ message: "A valid email address is required" });
+      return res.status(400).json({
+        message: "A valid email address is required",
+      });
     }
+
     if (password.length < 8 || password.length > 128) {
-      return res.status(400).json({ message: "Password must be between 8 and 128 characters" });
+      return res.status(400).json({
+        message: "Password must be between 8 and 128 characters",
+      });
     }
 
     if (!validRoles.includes(role)) {
@@ -45,13 +52,19 @@ const createUser = async (req, res) => {
       });
     }
 
-    if (role === "ORGANISATION_ADMIN" && typeof organisationId !== "string") {
+    if (
+      role === "ORGANISATION_ADMIN" &&
+      typeof organisationId !== "string"
+    ) {
       return res.status(400).json({
         message: "A valid organisationId is required for Organisation Admin",
       });
     }
 
-    if (role === "ORGANISATION_ADMIN" && !organisationId.trim()) {
+    if (
+      role === "ORGANISATION_ADMIN" &&
+      !organisationId.trim()
+    ) {
       return res.status(400).json({
         message: "A valid organisationId is required for Organisation Admin",
       });
@@ -120,18 +133,27 @@ const createUser = async (req, res) => {
           },
         },
       });
+
       await transaction.auditLog.create({
         data: {
           actorId: req.user.userId,
           targetUserId: created.id,
-          organisationId: role === "ORGANISATION_ADMIN" ? organisationId.trim() : null,
+          organisationId:
+            role === "ORGANISATION_ADMIN"
+              ? organisationId.trim()
+              : null,
           action: "USER_CREATED",
           resourceType: "User",
           resourceId: created.id,
-          after: { name: created.name, email: created.email, role },
+          after: {
+            name: created.name,
+            email: created.email,
+            role,
+          },
           ipAddress: req.ip,
         },
       });
+
       return created;
     });
 
@@ -140,19 +162,26 @@ const createUser = async (req, res) => {
       user,
     });
   } catch (error) {
-    if (error.code === "DUPLICATE_EMAIL" || error.code === "P2002") {
+    if (
+      error.code === "DUPLICATE_EMAIL" ||
+      error.code === "P2002"
+    ) {
       return res.status(409).json({
         message: "Email already registered",
       });
     }
 
-    if (error.code === "INVALID_ORGANISATION" || error.code === "P2003") {
+    if (
+      error.code === "INVALID_ORGANISATION" ||
+      error.code === "P2003"
+    ) {
       return res.status(400).json({
         message: "Organisation not found",
       });
     }
 
     console.error("Create user error:", error);
+
     return res.status(500).json({
       message: "Unable to create user",
     });
@@ -258,39 +287,62 @@ const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
     const { name, email } = req.body || {};
+
     if (name === undefined && email === undefined) {
-      return res.status(400).json({ message: "At least one editable user field is required" });
+      return res.status(400).json({
+        message: "At least one editable user field is required",
+      });
     }
 
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
-      return res.status(400).json({ message: "Name cannot be empty" });
+      return res.status(400).json({
+        message: "Name cannot be empty",
+      });
     }
-    if (email !== undefined && (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {
-      return res.status(400).json({ message: "A valid email is required" });
+
+    if (
+      email !== undefined &&
+      (
+        typeof email !== "string" ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      )
+    ) {
+      return res.status(400).json({
+        message: "A valid email is required",
+      });
     }
 
     const updatedUser = await prisma.$transaction(async (transaction) => {
-      const existingUser = await transaction.user.findUnique({ where: { id } });
+      const existingUser = await transaction.user.findUnique({
+        where: { id },
+      });
+
       if (!existingUser) {
         const error = new Error("User not found");
         error.code = "P2025";
         throw error;
       }
+
       const updated = await transaction.user.update({
         where: { id },
         data: {
           ...(name !== undefined && { name: name.trim() }),
-          ...(email !== undefined && { email: email.trim().toLowerCase() }),
+          ...(email !== undefined && {
+            email: email.trim().toLowerCase(),
+          }),
         },
         select: {
           id: true,
           name: true,
           email: true,
           isActive: true,
-          roles: { select: { role: true } },
+          roles: {
+            select: { role: true },
+          },
           updatedAt: true,
         },
       });
+
       await transaction.auditLog.create({
         data: {
           actorId: req.user.userId,
@@ -298,11 +350,18 @@ const updateUser = async (req, res) => {
           action: "USER_UPDATED",
           resourceType: "User",
           resourceId: id,
-          before: { name: existingUser.name, email: existingUser.email },
-          after: { name: updated.name, email: updated.email },
+          before: {
+            name: existingUser.name,
+            email: existingUser.email,
+          },
+          after: {
+            name: updated.name,
+            email: updated.email,
+          },
           ipAddress: req.ip,
         },
       });
+
       return updated;
     });
 
@@ -312,11 +371,17 @@ const updateUser = async (req, res) => {
     });
   } catch (error) {
     if (error.code === "P2025") {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({
+        message: "User not found",
+      });
     }
+
     if (error.code === "P2002") {
-      return res.status(409).json({ message: "Email already registered" });
+      return res.status(409).json({
+        message: "Email already registered",
+      });
     }
+
     console.error("Update user error:", error);
 
     res.status(500).json({
@@ -341,14 +406,20 @@ const deleteUser = async (req, res) => {
     }
 
     await prisma.$transaction(async (transaction) => {
-      await transaction.user.delete({ where: { id } });
+      await transaction.user.delete({
+        where: { id },
+      });
+
       await transaction.auditLog.create({
         data: {
           actorId: req.user.userId,
           action: "USER_DELETED",
           resourceType: "User",
           resourceId: id,
-          before: { name: user.name, email: user.email },
+          before: {
+            name: user.name,
+            email: user.email,
+          },
           ipAddress: req.ip,
         },
       });
@@ -366,24 +437,113 @@ const deleteUser = async (req, res) => {
   }
 };
 
+// Get logged-in user's profile
+const getMyProfile = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        education: true,
+        skills: true,
+        interests: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Profile retrieved successfully",
+      user,
+    });
+  } catch (error) {
+    console.error("Get profile error:", error);
+
+    res.status(500).json({
+      message: "Unable to retrieve profile",
+    });
+  }
+};
+
+// Update logged-in user's profile
+const updateMyProfile = async (req, res) => {
+  try {
+    const { phone, education, skills, interests } = req.body;
+
+    const updatedUser = await prisma.user.update({
+      where: { id: req.user.userId },
+      data: {
+        ...(phone !== undefined && { phone: phone.trim() }),
+        ...(education !== undefined && { education: education.trim() }),
+        ...(skills !== undefined && { skills: skills.trim() }),
+        ...(interests !== undefined && { interests: interests.trim() }),
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        education: true,
+        skills: true,
+        interests: true,
+      },
+    });
+
+    res.status(200).json({
+      message: "Profile updated successfully",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+
+    res.status(500).json({
+      message: "Unable to update profile",
+    });
+  }
+};
+
+// Activate or deactivate a user (Super Admin)
 const updateUserStatus = async (req, res) => {
   const { isActive } = req.body || {};
+
   if (typeof isActive !== "boolean") {
-    return res.status(400).json({ message: "isActive must be a boolean" });
+    return res.status(400).json({
+      message: "isActive must be a boolean",
+    });
   }
+
   try {
     const user = await prisma.$transaction(async (transaction) => {
-      const before = await transaction.user.findUnique({ where: { id: req.params.id } });
+      const before = await transaction.user.findUnique({
+        where: { id: req.params.id },
+      });
+
       if (!before) {
         const error = new Error("User not found");
         error.code = "P2025";
         throw error;
       }
+
       const updated = await transaction.user.update({
         where: { id: req.params.id },
         data: { isActive },
-        select: { id: true, name: true, email: true, isActive: true, updatedAt: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          isActive: true,
+          updatedAt: true,
+        },
       });
+
       await transaction.auditLog.create({
         data: {
           actorId: req.user.userId,
@@ -391,18 +551,35 @@ const updateUserStatus = async (req, res) => {
           action: isActive ? "USER_ACTIVATED" : "USER_DEACTIVATED",
           resourceType: "User",
           resourceId: updated.id,
-          before: { isActive: before.isActive },
-          after: { isActive },
+          before: {
+            isActive: before.isActive,
+          },
+          after: {
+            isActive,
+          },
           ipAddress: req.ip,
         },
       });
+
       return updated;
     });
-    return res.json({ message: `User ${isActive ? "activated" : "deactivated"}`, user });
+
+    return res.json({
+      message: `User ${isActive ? "activated" : "deactivated"}`,
+      user,
+    });
   } catch (error) {
-    if (error.code === "P2025") return res.status(404).json({ message: "User not found" });
+    if (error.code === "P2025") {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
     console.error("Update user status error:", error);
-    return res.status(500).json({ message: "Unable to update user status" });
+
+    return res.status(500).json({
+      message: "Unable to update user status",
+    });
   }
 };
 
@@ -411,6 +588,8 @@ module.exports = {
   getAllUsers,
   getUserById,
   updateUser,
+  deleteUser,
+  getMyProfile,
+  updateMyProfile,
   updateUserStatus,
-  deleteUser
 };
