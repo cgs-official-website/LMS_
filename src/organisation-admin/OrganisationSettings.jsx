@@ -178,8 +178,6 @@ const resetCurrentSection = () => {
         <option value="">Select Organisation Type</option>
         <option value="School">School</option>
         <option value="College / University">College / University</option>
-        <option value="Corporate">Corporate</option>
-        <option value="Training Institute">Training Institute</option>
       </select>
     </div>
   </div>

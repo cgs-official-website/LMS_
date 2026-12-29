@@ -169,16 +169,6 @@ function shareOnWhatsApp(role, url) {
         icon: '👩‍🏫',
         description: 'Invite teachers and faculty members.',
       },
-      {
-        title: 'Invite Instructors',
-        icon: '📚',
-        description: 'Invite instructors to your learning workspace.',
-      },
-      {
-        title: 'Invite Employees',
-        icon: '👥',
-        description: 'Invite organisation employees.',
-      },
     ]
     const filteredInvitations = invitations.filter((invitation) => {
       const matchesSearch =
@@ -396,8 +386,6 @@ function shareOnWhatsApp(role, url) {
       >
         <option value="Student">Student</option>
         <option value="Teacher">Teacher</option>
-        <option value="Instructor">Instructor</option>
-        <option value="Employee">Employee</option>
       </select>
     </div>
 
