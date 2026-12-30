@@ -16,7 +16,6 @@ const menuItems = [
   { label: 'Instructor Management', icon: '▣', path: '/super-admin/instructors' },
   { label: 'Content Management', icon: '▤', path: '/super-admin/content' },
   { label: 'Assessment Management', icon: '✓', path: '/super-admin/assessments' },
-  { label: 'Roles & Permissions', icon: '⚿', path: '/super-admin/roles-permissions' },
   { label: 'Reports & Analytics', icon: '▥', path: '/super-admin/analytics' },
   { label: 'Support Management', icon: '?', path: '/super-admin/support' },
   { label: 'Notifications', icon: '♧', path: '/super-admin/notifications' },

@@ -1,4 +1,4 @@
-﻿
+
 import { useLayoutEffect } from 'react'
 import {
   Route,
@@ -8,6 +8,12 @@ import {
   Outlet,
   Navigate,
 } from 'react-router-dom'
+
+import AiAssistant from './components/AiAssistant.jsx'
+import OrganisationMonitoringPage from './super-admin/pages/OrganisationMonitoringPage.jsx'
+import OrganisationMonitoringDetailPage from './super-admin/pages/OrganisationMonitoringDetailPage.jsx'
+import OrganisationMonitoringDemoPage from './super-admin/pages/OrganisationMonitoringDemoPage.jsx'
+import OrganisationMonitoringDemoDetailPage from './super-admin/pages/OrganisationMonitoringDemoDetailPage.jsx'
 
 import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
@@ -118,7 +124,7 @@ import UsersPage from './super-admin/layouts/UsersPage.jsx'
 import InstructorManagementPage from './super-admin/pages/InstructorManagementPage.jsx'
 import ProfilePage from './super-admin/pages/ProfilePage.jsx'
 import NotificationsPage from './super-admin/pages/NotificationsPage.jsx'
-import RolesPermissionsPage from './super-admin/pages/RolesPermissionsPage.jsx'
+
 import OrganisationApplicationsPage from './super-admin/pages/OrganisationApplicationsPage.jsx'
 
 import {
@@ -140,9 +146,10 @@ function PublicLayout() {
   return (
     <>
       <Navbar />
-      <main>
-        <Outlet />
-      </main>
+     <main id="main-content">
+  <Outlet />
+</main>
+<AiAssistant />
       <Footer />
     </>
   )
@@ -226,6 +233,23 @@ function App() {
           />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/contact" element={<ContactPage />} />
+
+          <Route
+  path="organisations/monitoring"
+  element={<OrganisationMonitoringPage />}
+/>
+<Route
+  path="organisations/monitoring/:orgId"
+  element={<OrganisationMonitoringDetailPage />}
+/>
+<Route
+  path="organisations/monitoring-demo"
+  element={<OrganisationMonitoringDemoPage />}
+/>
+<Route
+  path="organisations/monitoring-demo/:orgId"
+  element={<OrganisationMonitoringDemoDetailPage />}
+/>
 
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -338,12 +362,7 @@ function App() {
             />
             <Route
               path="assessments"
-              element={<AssessmentsPage />}
-            />
-            <Route
-              path="roles-permissions"
-              element={<RolesPermissionsPage />}
-            />
+              element={<AssessmentsPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="support" element={<SupportPage />} />
             <Route path="settings" element={<SettingsPage />} />
