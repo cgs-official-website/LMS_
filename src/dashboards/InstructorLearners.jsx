@@ -1,5 +1,19 @@
-
 import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from '../services/api.js'
+
+function initialsOf(name) {
+  return (name || '')
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+}
+
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString() : '—'
+}
 
 function InstructorLearners() {
   const [learners, setLearners] = useState([])
@@ -12,54 +26,36 @@ function InstructorLearners() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const controller = new AbortController()
+    let cancelled = false
 
     const fetchLearners = async () => {
       try {
         setLoading(true)
         setError('')
-
-        const token = localStorage.getItem('nexora_token')
-
-        if (!token) {
-          throw new Error('Please log in again to continue.')
-        }
-
-        const response = await fetch('/api/instructor/learners', {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal: controller.signal,
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to fetch learners.')
-        }
-
-        setLearners(data.learners || [])
+        const data = await apiRequest('/instructor/learners')
+        if (!cancelled) setLearners(data.learners || [])
       } catch (err) {
-        if (err.name !== 'AbortError') {
+        if (!cancelled) {
           setError(err.message || 'Something went wrong.')
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-        }
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchLearners()
-
-    return () => controller.abort()
+    return () => { cancelled = true }
   }, [])
 
-  const courses = useMemo(
-    () => [...new Set(learners.map((learner) => learner.course))],
-    [learners],
-  )
+  const courses = useMemo(() => {
+    const map = new Map()
+    learners.forEach((learner) => {
+      if (!map.has(learner.courseId)) {
+        map.set(learner.courseId, learner.course)
+      }
+    })
+    return [...map.entries()].map(([id, title]) => ({ id, title }))
+  }, [learners])
 
   const filteredLearners = useMemo(() => {
     return learners.filter((learner) => {
@@ -71,33 +67,25 @@ function InstructorLearners() {
         statusFilter === 'All' || learner.status === statusFilter
 
       const matchesCourse =
-        courseFilter === 'All' || learner.course === courseFilter
+        courseFilter === 'All' || learner.courseId === courseFilter
 
       return matchesSearch && matchesStatus && matchesCourse
     })
   }, [learners, searchTerm, statusFilter, courseFilter])
 
-  const activeCount = learners.filter(
-    (learner) => learner.status === 'Active',
-  ).length
+  const uniqueLearnerIds = useMemo(
+    () => new Set(learners.map((learner) => learner.learnerId)),
+    [learners],
+  )
 
-  const averageProgress =
-    learners.length > 0
-      ? Math.round(
-          learners.reduce(
-            (total, learner) => total + (Number(learner.progress) || 0),
-            0,
-          ) / learners.length,
-        )
-      : 0
+  const activeLearnerIds = useMemo(
+    () => new Set(learners.filter((l) => l.status === 'Active').map((l) => l.learnerId)),
+    [learners],
+  )
 
-  const totalLessons = courses.reduce((total, course) => {
-    const courseData = learners.find(
-      (learner) => learner.course === course,
-    )
-
-    return total + (Number(courseData?.totalLessons) || 0)
-  }, 0)
+  const totalLearners = uniqueLearnerIds.size
+  const activeCount = activeLearnerIds.size
+  const inactiveCount = totalLearners - activeCount
 
   return (
     <div className="instructor-learners-page">
@@ -108,42 +96,40 @@ function InstructorLearners() {
           </span>
           <h1>Learners</h1>
           <p>
-            View your learners, monitor their learning progress and
-            understand their course activity.
+            View learners who purchased your courses and manage your learner
+            relationships.
           </p>
         </div>
 
         <div className="instructor-learners-header-count">
-          <span>Total Lessons</span>
-          <strong>{String(totalLessons).padStart(2, '0')}</strong>
+          <span>Courses</span>
+          <strong>{String(courses.length).padStart(2, '0')}</strong>
         </div>
       </div>
 
       <div className="instructor-learners-stats">
         <div className="instructor-learners-stat">
           <span>Total Learners</span>
-          <strong>{learners.length.toString().padStart(2, '0')}</strong>
+          <strong>{totalLearners.toString().padStart(2, '0')}</strong>
           <small>Across your courses</small>
         </div>
 
         <div className="instructor-learners-stat">
           <span>Active Learners</span>
           <strong>{activeCount.toString().padStart(2, '0')}</strong>
-          <small>Currently active</small>
+          <small>Active accounts</small>
         </div>
 
         <div className="instructor-learners-stat">
           <span>Inactive Learners</span>
-          <strong>
-            {(learners.length - activeCount).toString().padStart(2, '0')}
-          </strong>
-          <small>Need attention</small>
+          <strong>{inactiveCount.toString().padStart(2, '0')}</strong>
+          <small>Inactive accounts</small>
         </div>
 
         <div className="instructor-learners-stat">
-          <span>Average Progress</span>
-          <strong>{averageProgress}%</strong>
-          <small>Across all learners</small>
+          <span>Enrollments</span>
+          <strong>{learners.length.toString().padStart(2, '0')}</strong>
+          <small>Course purchases</small>
         </div>
       </div>
 
@@ -151,10 +137,10 @@ function InstructorLearners() {
         <div className="instructor-learners-section-heading">
           <div>
             <h2>All Learners</h2>
-            <p>Manage and monitor learners enrolled in your courses.</p>
+            <p>Learners enrolled in your courses through verified purchases.</p>
           </div>
 
-          <span>{filteredLearners.length} learners found</span>
+          <span>{filteredLearners.length} enrollments found</span>
         </div>
 
         <div className="instructor-learners-filters">
@@ -183,8 +169,8 @@ function InstructorLearners() {
           >
             <option value="All">All Courses</option>
             {courses.map((course) => (
-              <option key={course} value={course}>
-                {course}
+              <option key={course.id} value={course.id}>
+                {course.title}
               </option>
             ))}
           </select>
@@ -208,8 +194,7 @@ function InstructorLearners() {
                   <tr>
                     <th>Learner</th>
                     <th>Course</th>
-                    <th>Progress</th>
-                    <th>Last Active</th>
+                    <th>Purchased</th>
                     <th>Status</th>
                     <th>Action</th>
                   </tr>
@@ -221,7 +206,7 @@ function InstructorLearners() {
                       <td>
                         <div className="instructor-learner-person">
                           <div className="instructor-learner-avatar">
-                            {learner.initials}
+                            {initialsOf(learner.name)}
                           </div>
                           <div>
                             <strong>{learner.name}</strong>
@@ -237,40 +222,15 @@ function InstructorLearners() {
                       </td>
 
                       <td>
-                        <div className="instructor-learner-progress">
-                          <div className="instructor-learner-progress-info">
-                            <strong>{learner.progress}%</strong>
-                            <span>
-                              {learner.completedLessons}/{learner.totalLessons}
-                            </span>
-                          </div>
-
-                          <div className="instructor-learner-progress-track">
-                            <div
-                              className="instructor-learner-progress-fill"
-                              style={{
-                                width: `${Math.min(
-                                  100,
-                                  Math.max(0, Number(learner.progress) || 0),
-                                )}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-
-                      <td>
                         <span className="instructor-learner-last-active">
-                          {learner.lastActive}
+                          {formatDate(learner.purchasedAt)}
                         </span>
                       </td>
 
                       <td>
                         <span
                           className={`instructor-learner-status ${
-                            learner.status === 'Active'
-                              ? 'active'
-                              : 'inactive'
+                            learner.status === 'Active' ? 'active' : 'inactive'
                           }`}
                         >
                           {learner.status}
@@ -294,7 +254,11 @@ function InstructorLearners() {
               {filteredLearners.length === 0 && (
                 <div className="instructor-learners-empty">
                   <h3>No learners found</h3>
-                  <p>Try changing your search or filter selection.</p>
+                  <p>
+                    {learners.length === 0
+                      ? 'No learners yet — once learners purchase your published courses, they will appear here.'
+                      : 'Try changing your search or filter selection.'}
+                  </p>
                 </div>
               )}
             </>
@@ -330,7 +294,7 @@ function InstructorLearners() {
 
             <div className="instructor-learner-modal-person">
               <div className="instructor-learner-avatar large">
-                {selectedLearner.initials}
+                {initialsOf(selectedLearner.name)}
               </div>
 
               <div>
@@ -346,25 +310,13 @@ function InstructorLearners() {
               </div>
 
               <div>
-                <span>Learning Progress</span>
-                <strong>{selectedLearner.progress}%</strong>
+                <span>Course Content Items</span>
+                <strong>{selectedLearner.contentCount}</strong>
               </div>
 
               <div>
-                <span>Lessons Completed</span>
-                <strong>
-                  {selectedLearner.completedLessons} / {selectedLearner.totalLessons}
-                </strong>
-              </div>
-
-              <div>
-                <span>Assessment Score</span>
-                <strong>{selectedLearner.score}%</strong>
-              </div>
-
-              <div>
-                <span>Last Active</span>
-                <strong>{selectedLearner.lastActive}</strong>
+                <span>Purchase Date</span>
+                <strong>{formatDate(selectedLearner.purchasedAt)}</strong>
               </div>
 
               <div>
@@ -372,6 +324,11 @@ function InstructorLearners() {
                 <strong>{selectedLearner.status}</strong>
               </div>
             </div>
+
+            <p className="instructor-learner-last-active">
+              Learning progress and assessment details become available once
+              learner activity tracking is enabled.
+            </p>
 
             <button
               type="button"

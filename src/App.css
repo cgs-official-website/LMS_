@@ -3888,6 +3888,11 @@ h1 em, h2 em { color: var(--plum-light); font-family: var(--serif); font-weight:
   color: #aa8848;
 }
 
+.instructor-stat-materials .instructor-stat-symbol {
+  background: #f3edf4;
+  color: #7d5f86;
+}
+
 .instructor-stat-card h3 {
   margin: 17px 0 6px;
   color: #463345;
@@ -4432,6 +4437,22 @@ h1 em, h2 em { color: var(--plum-light); font-family: var(--serif); font-weight:
 .instructor-status.archived {
   background: #f0edf0;
   color: #786d78;
+}
+
+.instructor-status.in-review,
+.instructor-status.submitted {
+  background: #eef0f8;
+  color: #5a6390;
+}
+
+.instructor-status.approved {
+  background: #e9f2ec;
+  color: #4c7a58;
+}
+
+.instructor-status.rejected {
+  background: #f9e9e7;
+  color: #a34a3e;
 }
 
 /* Course information */
@@ -5441,6 +5462,21 @@ h1 em, h2 em { color: var(--plum-light); font-family: var(--serif); font-weight:
 .instructor-lesson-status.draft {
   background: #fff3df;
   color: #a87830;
+}
+
+.instructor-lesson-status.under-review {
+  background: #eef0f8;
+  color: #5a6390;
+}
+
+.instructor-lesson-status.approved {
+  background: #e9f2ec;
+  color: #4c7a58;
+}
+
+.instructor-lesson-status.rejected {
+  background: #f9e9e7;
+  color: #a34a3e;
 }
 
 .instructor-lesson-actions {

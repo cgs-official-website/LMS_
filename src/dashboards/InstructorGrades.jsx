@@ -1,218 +1,165 @@
-
 import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from '../services/api.js'
 
-function getPercentage(marks, maxMarks) {
-  if (marks === '' || !maxMarks) return 0
-  return Math.round((Number(marks) / maxMarks) * 100)
+const STATUS_LABELS = {
+  IN_PROGRESS: 'In Progress',
+  SUBMITTED: 'Awaiting Review',
+  GRADED: 'Graded',
 }
 
-function getGradeLetter(percentage) {
-  if (percentage >= 90) return 'A+'
-  if (percentage >= 80) return 'A'
-  if (percentage >= 70) return 'B'
-  if (percentage >= 60) return 'C'
-  if (percentage >= 50) return 'D'
-  return 'F'
-}
+const formatDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString('en-GB', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      })
+    : '—'
 
-function formatGradeDate(dateString) {
-  if (!dateString) return 'Not set'
-
-  const [year, month, day] = dateString.split('-')
-
-  return new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-  ).toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
-}
+const initials = (name) =>
+  (name || '?')
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
 
 function InstructorGrades() {
-  const [grades, setGrades] = useState([])
+  const [attempts, setAttempts] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [apiError, setApiError] = useState('')
+  const [notice, setNotice] = useState('')
 
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [courseFilter, setCourseFilter] = useState('All')
-  const [selectedGrade, setSelectedGrade] = useState(null)
-  const [marks, setMarks] = useState('')
-  const [feedback, setFeedback] = useState('')
+  const [assessmentFilter, setAssessmentFilter] = useState('All')
+  const [selectedAttempt, setSelectedAttempt] = useState(null)
+  const [score, setScore] = useState('')
   const [gradeError, setGradeError] = useState('')
 
-  // Fetch grades from backend
-  useEffect(() => {
-    async function fetchGrades() {
-      try {
-        setLoading(true)
-        setApiError('')
-
-        const token = localStorage.getItem('nexora_token')
-
-        if (!token) {
-          throw new Error('Please log in again.')
-        }
-
-        const response = await fetch('/api/instructor/grades', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to fetch grades.')
-        }
-
-        setGrades(data.grades || [])
-      } catch (error) {
-        setApiError(error.message)
-      } finally {
-        setLoading(false)
-      }
+  const loadAttempts = async () => {
+    try {
+      setLoading(true)
+      setApiError('')
+      const data = await apiRequest('/instructor/grades')
+      setAttempts(data.attempts || [])
+    } catch (error) {
+      setApiError(error.message || 'Unable to fetch grades.')
+    } finally {
+      setLoading(false)
     }
+  }
 
-    fetchGrades()
+  useEffect(() => {
+    loadAttempts()
   }, [])
 
-  const courses = useMemo(
-    () => [...new Set(grades.map((item) => item.course))],
-    [grades],
-  )
+  const courses = useMemo(() => {
+    const map = new Map()
+    attempts.forEach((a) => {
+      if (a.assessment?.course) map.set(a.assessment.course.id, a.assessment.course.title)
+    })
+    return [...map.entries()].map(([id, title]) => ({ id, title }))
+  }, [attempts])
 
-  const filteredGrades = grades.filter((item) => {
+  const assessments = useMemo(() => {
+    const map = new Map()
+    attempts.forEach((a) => {
+      if (a.assessment) map.set(a.assessment.id, a.assessment.title)
+    })
+    return [...map.entries()].map(([id, title]) => ({ id, title }))
+  }, [attempts])
+
+  const filteredAttempts = attempts.filter((item) => {
     const search = searchTerm.toLowerCase()
-
     const matchesSearch =
-      item.learner.toLowerCase().includes(search) ||
-      item.assessment.toLowerCase().includes(search) ||
-      item.course.toLowerCase().includes(search)
-
-    const matchesStatus =
-      statusFilter === 'All' || item.status === statusFilter
-
-    const matchesCourse =
-      courseFilter === 'All' || item.course === courseFilter
-
-    return matchesSearch && matchesStatus && matchesCourse
+      (item.user?.name || '').toLowerCase().includes(search) ||
+      (item.user?.email || '').toLowerCase().includes(search) ||
+      (item.assessment?.title || '').toLowerCase().includes(search) ||
+      (item.assessment?.course?.title || '').toLowerCase().includes(search)
+    const matchesStatus = statusFilter === 'All' || item.status === statusFilter
+    const matchesCourse = courseFilter === 'All' || item.assessment?.course?.id === courseFilter
+    const matchesAssessment = assessmentFilter === 'All' || item.assessment?.id === assessmentFilter
+    return matchesSearch && matchesStatus && matchesCourse && matchesAssessment
   })
 
-  const gradedRecords = grades.filter(
-    (item) => item.status === 'Graded',
-  )
+  const gradedRecords = attempts.filter((a) => a.status === 'GRADED')
+  const awaitingReview = attempts.filter((a) => a.status === 'SUBMITTED').length
+  const inProgress = attempts.filter((a) => a.status === 'IN_PROGRESS').length
 
-  const pendingCount = grades.filter(
-    (item) => item.status === 'Pending',
-  ).length
-
-  const averageScore = gradedRecords.length
-    ? Math.round(
-        gradedRecords.reduce(
-          (total, item) =>
-            total + getPercentage(item.marks, item.maxMarks),
-          0,
-        ) / gradedRecords.length,
-      )
-    : 0
+  const scoredGraded = gradedRecords.filter((a) => a.score != null)
+  const averageScore = scoredGraded.length
+    ? (scoredGraded.reduce((total, a) => total + Number(a.score), 0) / scoredGraded.length).toFixed(1)
+    : '—'
 
   function openGradeDetails(item) {
-    setSelectedGrade(item)
-    setMarks(item.marks === '' ? '' : String(item.marks))
-    setFeedback(item.feedback || '')
+    setSelectedAttempt(item)
+    setScore(item.score != null ? String(item.score) : '')
     setGradeError('')
   }
 
-  // Save grade to backend
+  // Re-grade: only GRADED attempts are editable here. Initial grading of
+  // SUBMITTED attempts happens in the Submissions module.
   async function saveGrade() {
-    const enteredMarks = Number(marks)
+    if (!selectedAttempt || saving) return
 
-    if (marks.trim() === '' || !Number.isFinite(enteredMarks)) {
-      setGradeError('Please enter valid marks.')
-      return
-    }
-
-    if (
-      enteredMarks < 0 ||
-      enteredMarks > selectedGrade.maxMarks
-    ) {
-      setGradeError(
-        `Marks must be between 0 and ${selectedGrade.maxMarks}.`,
-      )
+    const enteredScore = Number(score)
+    if (score.trim() === '' || !Number.isFinite(enteredScore) || enteredScore < 0) {
+      setGradeError('Please enter a valid non-negative score.')
       return
     }
 
     try {
       setSaving(true)
       setGradeError('')
+      setApiError('')
+      setNotice('')
 
-      const token = localStorage.getItem('nexora_token')
-
-      const response = await fetch(
-        `/api/instructor/grades/${selectedGrade.id}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            marks: enteredMarks,
-            feedback: feedback.trim(),
-          }),
-        },
+      const data = await apiRequest(
+        `/instructor/assessments/attempts/${selectedAttempt.id}/grade`,
+        { method: 'POST', body: JSON.stringify({ score: enteredScore }) },
       )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to update grade.')
-      }
-
-      setGrades((current) =>
+      setAttempts((current) =>
         current.map((item) =>
-          item.id === selectedGrade.id ? data.grade : item,
+          item.id === selectedAttempt.id ? { ...item, ...data.attempt } : item,
         ),
       )
-
-      setSelectedGrade(null)
+      setSelectedAttempt(null)
+      setScore('')
+      setNotice('Grade updated.')
     } catch (error) {
-      setGradeError(error.message)
+      setGradeError(error.message || 'Unable to update grade.')
     } finally {
       setSaving(false)
     }
   }
 
+  const canRegrade = selectedAttempt && selectedAttempt.status === 'GRADED'
+
   return (
     <div className="instructor-grades-page">
       <div className="instructor-grades-header">
         <div>
-          <span className="instructor-header-label">
-            ACADEMIC PERFORMANCE
-          </span>
-          <h1>INSTRUCTOR GRADES TEST</h1>
+          <span className="instructor-eyebrow">INSTRUCTOR WORKSPACE</span>
+          <h1>Grade Management</h1>
           <p>
-            Evaluate learner performance, manage assessment scores and
-            provide meaningful academic feedback.
+            View assessment scores across your courses and update grades where
+            permitted.
           </p>
         </div>
 
         <div className="instructor-grades-header-count">
-          <span>Courses Covered</span>
-          <strong>{String(courses.length).padStart(2, '0')}</strong>
+          <span>Assessments Covered</span>
+          <strong>{String(assessments.length).padStart(2, '0')}</strong>
         </div>
       </div>
 
       <div className="instructor-grades-stats">
         <div className="instructor-grades-stat">
-          <span>Total Grade Records</span>
-          <strong>{String(grades.length).padStart(2, '0')}</strong>
-          <small>Across all courses</small>
+          <span>Total Records</span>
+          <strong>{String(attempts.length).padStart(2, '0')}</strong>
+          <small>Across all your assessments</small>
         </div>
 
         <div className="instructor-grades-stat">
@@ -222,41 +169,32 @@ function InstructorGrades() {
         </div>
 
         <div className="instructor-grades-stat">
-          <span>Pending Grades</span>
-          <strong>{String(pendingCount).padStart(2, '0')}</strong>
-          <small>Awaiting evaluation</small>
+          <span>Awaiting Review</span>
+          <strong>{String(awaitingReview).padStart(2, '0')}</strong>
+          <small>Submitted, not yet graded</small>
         </div>
 
         <div className="instructor-grades-stat">
-          <span>Average Score</span>
-          <strong>{averageScore}%</strong>
+          <span>Avg Score</span>
+          <strong>{averageScore}</strong>
           <small>Of graded records</small>
         </div>
       </div>
 
-      {loading && (
-        <p className="instructor-grades-message">
-          Loading grades...
-        </p>
-      )}
+      {loading && <p className="instructor-grades-message">Loading grades...</p>}
 
-      {apiError && (
-        <p className="instructor-grade-error">
-          {apiError}
-        </p>
-      )}
+      {apiError && <p className="instructor-grade-error" role="alert">{apiError}</p>}
+      {notice && <p className="instructor-grades-message" role="status">{notice}</p>}
 
       {!loading && !apiError && (
         <div className="instructor-grades-content">
           <div className="instructor-grades-section-heading">
             <div>
-              <h2>Learner Grades</h2>
-              <p>
-                View assessment results and manage learner grades.
-              </p>
+              <h2>Assessment Scorebook</h2>
+              <p>View scores and grading status for every attempt.</p>
             </div>
 
-            <span>{filteredGrades.length} records found</span>
+            <span>{filteredAttempts.length} records found</span>
           </div>
 
           <div className="instructor-grades-filters">
@@ -275,8 +213,9 @@ function InstructorGrades() {
               onChange={(event) => setStatusFilter(event.target.value)}
             >
               <option value="All">All Status</option>
-              <option value="Graded">Graded</option>
-              <option value="Pending">Pending</option>
+              <option value="GRADED">Graded</option>
+              <option value="SUBMITTED">Awaiting Review</option>
+              <option value="IN_PROGRESS">In Progress</option>
             </select>
 
             <select
@@ -285,9 +224,17 @@ function InstructorGrades() {
             >
               <option value="All">All Courses</option>
               {courses.map((course) => (
-                <option key={course} value={course}>
-                  {course}
-                </option>
+                <option key={course.id} value={course.id}>{course.title}</option>
+              ))}
+            </select>
+
+            <select
+              value={assessmentFilter}
+              onChange={(event) => setAssessmentFilter(event.target.value)}
+            >
+              <option value="All">All Assessments</option>
+              {assessments.map((assessment) => (
+                <option key={assessment.id} value={assessment.id}>{assessment.title}</option>
               ))}
             </select>
           </div>
@@ -299,110 +246,82 @@ function InstructorGrades() {
                   <th>Learner</th>
                   <th>Assessment</th>
                   <th>Score</th>
-                  <th>Percentage</th>
-                  <th>Grade</th>
+                  <th>Passing Mark</th>
                   <th>Status</th>
+                  <th>Graded On</th>
                   <th>Action</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredGrades.map((item) => {
-                  const percentage = getPercentage(
-                    item.marks,
-                    item.maxMarks,
-                  )
-
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div className="instructor-grade-learner">
-                          <div className="instructor-grade-avatar">
-                            {item.initials}
-                          </div>
-                          <div>
-                            <strong>{item.learner}</strong>
-                            <span>{item.email}</span>
-                          </div>
+                {filteredAttempts.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <div className="instructor-grade-learner">
+                        <div className="instructor-grade-avatar">
+                          {initials(item.user?.name)}
                         </div>
-                      </td>
-
-                      <td>
-                        <div className="instructor-grade-assessment">
-                          <strong>{item.assessment}</strong>
-                          <span>{item.course}</span>
+                        <div>
+                          <strong>{item.user?.name || 'Unknown learner'}</strong>
+                          <span>{item.user?.email}</span>
                         </div>
-                      </td>
+                      </div>
+                    </td>
 
-                      <td>
-                        <span className="instructor-grade-score">
-                          {item.marks === ''
-                            ? `-- / ${item.maxMarks}`
-                            : `${item.marks} / ${item.maxMarks}`}
-                        </span>
-                      </td>
+                    <td>
+                      <div className="instructor-grade-assessment">
+                        <strong>{item.assessment?.title || '—'}</strong>
+                        <span>{item.assessment?.course?.title || '—'}</span>
+                      </div>
+                    </td>
 
-                      <td>
-                        <div className="instructor-grade-progress">
-                          <strong>
-                            {item.status === 'Graded'
-                              ? `${percentage}%`
-                              : '--'}
-                          </strong>
-                          <div className="instructor-grade-progress-track">
-                            <div
-                              className="instructor-grade-progress-fill"
-                              style={{
-                                width:
-                                  item.status === 'Graded'
-                                    ? `${percentage}%`
-                                    : '0%',
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </td>
+                    <td>
+                      <span className="instructor-grade-score">
+                        {item.score != null ? item.score : '--'}
+                      </span>
+                    </td>
 
-                      <td>
-                        <span className="instructor-grade-letter">
-                          {item.status === 'Graded'
-                            ? getGradeLetter(percentage)
-                            : '--'}
-                        </span>
-                      </td>
+                    <td>
+                      <span className="instructor-grade-score">
+                        {item.assessment?.passingScore != null
+                          ? item.assessment.passingScore
+                          : '—'}
+                      </span>
+                    </td>
 
-                      <td>
-                        <span
-                          className={`instructor-grade-status ${
-                            item.status.toLowerCase()
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
+                    <td>
+                      <span className={`instructor-grade-status ${item.status.toLowerCase().replaceAll('_', '-')}`}>
+                        {STATUS_LABELS[item.status] || item.status}
+                      </span>
+                    </td>
 
-                      <td>
-                        <button
-                          type="button"
-                          className="instructor-grade-action-btn"
-                          onClick={() => openGradeDetails(item)}
-                        >
-                          {item.status === 'Graded'
-                            ? 'View / Edit'
-                            : 'Add Grade'}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
+                    <td>
+                      <span className="instructor-submission-date">
+                        {formatDate(item.gradedAt)}
+                      </span>
+                    </td>
+
+                    <td>
+                      <button
+                        type="button"
+                        className="instructor-grade-action-btn"
+                        onClick={() => openGradeDetails(item)}
+                      >
+                        {item.status === 'GRADED' ? 'View / Edit' : 'View'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
 
-            {filteredGrades.length === 0 && (
+            {filteredAttempts.length === 0 && (
               <div className="instructor-grades-empty">
                 <h3>No grade records found</h3>
                 <p>
-                  Try changing your search or filter selection.
+                  {attempts.length === 0
+                    ? 'No assessment attempts yet — grades appear here once learners complete your assessments.'
+                    : 'Try changing your search or filter selection.'}
                 </p>
               </div>
             )}
@@ -410,11 +329,11 @@ function InstructorGrades() {
         </div>
       )}
 
-      {selectedGrade && (
+      {selectedAttempt && (
         <div
           className="instructor-grade-modal-backdrop"
           onClick={() => {
-            if (!saving) setSelectedGrade(null)
+            if (!saving) setSelectedAttempt(null)
           }}
         >
           <div
@@ -423,15 +342,13 @@ function InstructorGrades() {
           >
             <div className="instructor-grade-modal-header">
               <div>
-                <span className="instructor-header-label">
-                  GRADE EVALUATION
-                </span>
-                <h2>Grade Details</h2>
+                <span className="instructor-header-label">GRADE DETAILS</span>
+                <h2>{selectedAttempt.assessment?.title || 'Assessment Attempt'}</h2>
               </div>
 
               <button
                 type="button"
-                onClick={() => setSelectedGrade(null)}
+                onClick={() => setSelectedAttempt(null)}
                 aria-label="Close grade details"
                 disabled={saving}
               >
@@ -442,80 +359,80 @@ function InstructorGrades() {
             <div className="instructor-grade-modal-summary">
               <div>
                 <span>Learner</span>
-                <strong>{selectedGrade.learner}</strong>
-              </div>
-
-              <div>
-                <span>Assessment</span>
-                <strong>{selectedGrade.assessment}</strong>
+                <strong>{selectedAttempt.user?.name || 'Unknown'}</strong>
               </div>
 
               <div>
                 <span>Course</span>
-                <strong>{selectedGrade.course}</strong>
+                <strong>{selectedAttempt.assessment?.course?.title || '—'}</strong>
               </div>
 
               <div>
-                <span>Assessment Date</span>
-                <strong>{formatGradeDate(selectedGrade.date)}</strong>
+                <span>Status</span>
+                <strong>{STATUS_LABELS[selectedAttempt.status] || selectedAttempt.status}</strong>
+              </div>
+
+              <div>
+                <span>Submitted</span>
+                <strong>{formatDate(selectedAttempt.submittedAt)}</strong>
               </div>
             </div>
 
-            <div className="instructor-grade-review-form">
-              <label htmlFor="grade-marks">
-                Marks (Maximum: {selectedGrade.maxMarks})
-              </label>
+            {canRegrade ? (
+              <div className="instructor-grade-review-form">
+                <label htmlFor="grade-score">
+                  Score
+                  {selectedAttempt.assessment?.passingScore != null &&
+                    ` (passing mark: ${selectedAttempt.assessment.passingScore})`}
+                </label>
 
-              <input
-                id="grade-marks"
-                type="number"
-                min="0"
-                max={selectedGrade.maxMarks}
-                value={marks}
-                onChange={(event) => {
-                  setMarks(event.target.value)
-                  setGradeError('')
-                }}
-                placeholder="Enter learner marks"
-              />
+                <input
+                  id="grade-score"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={score}
+                  onChange={(event) => {
+                    setScore(event.target.value)
+                    setGradeError('')
+                  }}
+                  placeholder="Enter score"
+                />
 
-              <label htmlFor="grade-feedback">
-                Instructor Feedback
-              </label>
-
-              <textarea
-                id="grade-feedback"
-                rows="4"
-                value={feedback}
-                onChange={(event) => setFeedback(event.target.value)}
-                placeholder="Write feedback for the learner..."
-              />
-
-              {gradeError && (
-                <p className="instructor-grade-error">
-                  {gradeError}
-                </p>
-              )}
-            </div>
+                {gradeError && (
+                  <p className="instructor-grade-error">{gradeError}</p>
+                )}
+              </div>
+            ) : (
+              <p>
+                {selectedAttempt.status === 'SUBMITTED'
+                  ? 'This attempt is awaiting review — grade it from the Submissions page.'
+                  : selectedAttempt.status === 'IN_PROGRESS'
+                    ? 'This attempt is still in progress and has no final score.'
+                    : `Current score: ${selectedAttempt.score ?? '—'}`}
+              </p>
+            )}
 
             <div className="instructor-grade-modal-actions">
               <button
                 type="button"
                 className="instructor-grade-cancel-btn"
-                onClick={() => setSelectedGrade(null)}
+                onClick={() => setSelectedAttempt(null)}
                 disabled={saving}
               >
                 Cancel
               </button>
 
-              <button
-                type="button"
-                className="instructor-grade-save-btn"
-                onClick={saveGrade}
-                disabled={saving}
-              >
-                {saving ? 'Saving...' : 'Save Grade'}
-              </button>
+              {canRegrade && (
+                <button
+                  type="button"
+                  className="instructor-grade-save-btn"
+                  onClick={saveGrade}
+                  disabled={saving}
+                >
+                  {saving ? 'Saving...' : 'Update Grade'}
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -1,166 +1,199 @@
-
 import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from '../services/api.js'
 
-const courses = [
-  'Full Stack Web Development',
-  'Python Programming',
-  'UI/UX Design Fundamentals',
-]
+const CONTENT_TYPES = ['VIDEO', 'PDF', 'DOCUMENT', 'SLIDES', 'REFERENCE', 'OTHER']
+
+const TYPE_LABELS = {
+  VIDEO: 'Video',
+  PDF: 'PDF',
+  DOCUMENT: 'Document',
+  SLIDES: 'Slides',
+  REFERENCE: 'Reference',
+  OTHER: 'Other',
+}
+
+const STATUS_LABELS = {
+  DRAFT: 'Draft',
+  UNDER_REVIEW: 'In Review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  PUBLISHED: 'Published',
+}
+
+const EDITABLE_STATUSES = ['DRAFT', 'REJECTED']
+
+const emptyForm = {
+  title: '',
+  courseId: '',
+  type: 'PDF',
+  description: '',
+  materialUrl: '',
+}
+
+function statusClass(status) {
+  return (STATUS_LABELS[status] || status).toLowerCase().replace(' ', '-')
+}
+
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString() : '—'
+}
+
+function getMaterialIcon(type) {
+  const icons = {
+    PDF: '▤',
+    VIDEO: '▶',
+    DOCUMENT: '▧',
+    SLIDES: '▦',
+    REFERENCE: '↗',
+    OTHER: '▤',
+  }
+  return icons[type] || '▤'
+}
 
 function InstructorMaterials() {
   const [materials, setMaterials] = useState([])
+  const [courses, setCourses] = useState([])
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState('All')
   const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [submittingId, setSubmittingId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const [form, setForm] = useState({
-    title: '',
-    course: courses[0],
-    type: 'PDF',
-    link: '',
-  })
+  const [form, setForm] = useState(emptyForm)
+
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      setError('')
+      const [contentData, courseData] = await Promise.all([
+        apiRequest('/instructor/content'),
+        apiRequest('/instructor/courses'),
+      ])
+      setMaterials(contentData.contents || [])
+      setCourses(courseData.courses || [])
+    } catch (err) {
+      setError(err.message || 'Unable to load materials.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    const controller = new AbortController()
-
-    const fetchMaterials = async () => {
-      try {
-        setLoading(true)
-        setError('')
-
-        const token = localStorage.getItem('nexora_token')
-
-        const response = await fetch('/api/instructor/materials', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal: controller.signal,
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Failed to load materials.')
-        }
-
-        setMaterials(data.materials || [])
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          setError(err.message || 'Unable to load materials.')
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-        }
-      }
-    }
-
-    fetchMaterials()
-
-    return () => controller.abort()
+    loadData()
   }, [])
+
+  const resetForm = () => {
+    setForm({ ...emptyForm, courseId: courses[0]?.id || '' })
+    setEditingId(null)
+    setShowForm(false)
+  }
+
+  useEffect(() => {
+    if (!form.courseId && courses.length > 0) {
+      setForm((previous) => ({ ...previous, courseId: courses[0].id }))
+    }
+  }, [courses, form.courseId])
 
   const filteredMaterials = useMemo(() => {
     return materials.filter((material) => {
       const matchesSearch =
-        material.title.toLowerCase().includes(search.toLowerCase()) ||
-        material.course.toLowerCase().includes(search.toLowerCase())
+        (material.title || '').toLowerCase().includes(search.toLowerCase()) ||
+        (material.course?.title || '').toLowerCase().includes(search.toLowerCase())
 
-      const matchesType =
-        typeFilter === 'All' || material.type === typeFilter
+      const matchesType = typeFilter === 'All' || material.type === typeFilter
+      const matchesStatus =
+        statusFilter === 'All' || material.status === statusFilter
 
-      return matchesSearch && matchesType
+      return matchesSearch && matchesType && matchesStatus
     })
-  }, [materials, search, typeFilter])
+  }, [materials, search, typeFilter, statusFilter])
 
-  const handleAddMaterial = async (e) => {
+  const statusFilters = ['All', ...Array.from(new Set(materials.map((m) => m.status)))]
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     try {
       setError('')
+      setNotice('')
 
-      const token = localStorage.getItem('nexora_token')
-
-      const response = await fetch('/api/instructor/materials', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(form),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to add material.')
+      const payload = {
+        title: form.title,
+        description: form.description || null,
+        type: form.type,
+        materialUrl: form.materialUrl || null,
       }
 
-      setMaterials((previous) => [
-        data.material,
-        ...previous,
-      ])
+      const data = editingId
+        ? await apiRequest(`/instructor/content/${editingId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          })
+        : await apiRequest(`/instructor/courses/${form.courseId}/content`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          })
 
-      setForm({
-        title: '',
-        course: courses[0],
-        type: 'PDF',
-        link: '',
-      })
+      if (editingId) {
+        setMaterials((previous) =>
+          previous.map((item) => (item.id === editingId ? data.content : item))
+        )
+      } else {
+        setMaterials((previous) => [data.content, ...previous])
+      }
 
-      setShowForm(false)
+      setNotice(editingId ? 'Material updated.' : 'Material created.')
+      resetForm()
     } catch (err) {
-      setError(err.message || 'Unable to add material.')
+      setError(err.message || 'Unable to save material.')
     }
   }
 
-  const handleDelete = async (id) => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this material?'
-    )
+  const handleEdit = (material) => {
+    setForm({
+      title: material.title || '',
+      courseId: material.courseId,
+      type: material.type || 'PDF',
+      description: material.description || '',
+      materialUrl: material.materialUrl || '',
+    })
+    setEditingId(material.id)
+    setShowForm(true)
+  }
 
-    if (!confirmed) return
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this material?')) return
 
     try {
       setError('')
-
-      const token = localStorage.getItem('nexora_token')
-
-      const response = await fetch(
-        `/api/instructor/materials/${id}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to delete material.')
-      }
-
-      setMaterials((previous) =>
-        previous.filter((material) => material.id !== id)
-      )
+      await apiRequest(`/instructor/content/${id}`, { method: 'DELETE' })
+      setMaterials((previous) => previous.filter((item) => item.id !== id))
     } catch (err) {
       setError(err.message || 'Unable to delete material.')
     }
   }
 
-  const getMaterialIcon = (type) => {
-    const icons = {
-      PDF: '▤',
-      Video: '▶',
-      Document: '▧',
-      Link: '↗',
+  const handleSubmitForReview = async (material) => {
+    try {
+      setSubmittingId(material.id)
+      setError('')
+      setNotice('')
+      const data = await apiRequest(`/instructor/content/${material.id}/submit`, {
+        method: 'POST',
+      })
+      setMaterials((previous) =>
+        previous.map((item) => (item.id === material.id ? data.content : item))
+      )
+      setNotice(`"${material.title}" submitted for review.`)
+    } catch (err) {
+      setError(err.message || 'Unable to submit material for review.')
+    } finally {
+      setSubmittingId(null)
     }
-
-    return icons[type] || '▤'
   }
 
   return (
@@ -189,6 +222,12 @@ function InstructorMaterials() {
       {error && (
         <p role="alert" style={{ color: '#b54747' }}>
           {error}
+        </p>
+      )}
+
+      {notice && (
+        <p role="status" style={{ color: '#527b5c' }}>
+          {notice}
         </p>
       )}
 
@@ -221,7 +260,7 @@ function InstructorMaterials() {
 
         <article className="instructor-material-stat">
           <span>Video Resources</span>
-          <h3>{materials.filter((item) => item.type === 'Video').length}</h3>
+          <h3>{materials.filter((item) => item.type === 'VIDEO').length}</h3>
           <p>Visual learning content</p>
         </article>
       </section>
@@ -236,7 +275,10 @@ function InstructorMaterials() {
 
           <button
             className="instructor-material-add-btn"
-            onClick={() => setShowForm(!showForm)}
+            onClick={() => {
+              if (showForm) resetForm()
+              else { resetForm(); setShowForm(true) }
+            }}
           >
             {showForm ? 'Close Form' : '+ Add Material'}
           </button>
@@ -245,9 +287,9 @@ function InstructorMaterials() {
         {showForm && (
           <form
             className="instructor-material-form"
-            onSubmit={handleAddMaterial}
+            onSubmit={handleSubmit}
           >
-            <h3>Add New Material</h3>
+            <h3>{editingId ? 'Edit Material' : 'Add New Material'}</h3>
 
             <div className="instructor-material-form-grid">
               <label>
@@ -266,14 +308,15 @@ function InstructorMaterials() {
               <label>
                 Select Course
                 <select
-                  value={form.course}
+                  value={form.courseId}
                   onChange={(e) =>
-                    setForm({ ...form, course: e.target.value })
+                    setForm({ ...form, courseId: e.target.value })
                   }
+                  disabled={Boolean(editingId)}
                 >
                   {courses.map((course) => (
-                    <option key={course} value={course}>
-                      {course}
+                    <option key={course.id} value={course.id}>
+                      {course.title}
                     </option>
                   ))}
                 </select>
@@ -287,10 +330,11 @@ function InstructorMaterials() {
                     setForm({ ...form, type: e.target.value })
                   }
                 >
-                  <option>PDF</option>
-                  <option>Video</option>
-                  <option>Document</option>
-                  <option>Link</option>
+                  {CONTENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {TYPE_LABELS[type]}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -299,11 +343,22 @@ function InstructorMaterials() {
                 <input
                   type="url"
                   placeholder="https://example.com/resource"
-                  value={form.link}
+                  value={form.materialUrl}
                   onChange={(e) =>
-                    setForm({ ...form, link: e.target.value })
+                    setForm({ ...form, materialUrl: e.target.value })
                   }
-                  required
+                />
+              </label>
+
+              <label>
+                Description
+                <input
+                  type="text"
+                  placeholder="Optional description"
+                  value={form.description}
+                  onChange={(e) =>
+                    setForm({ ...form, description: e.target.value })
+                  }
                 />
               </label>
             </div>
@@ -312,7 +367,7 @@ function InstructorMaterials() {
               type="submit"
               className="instructor-material-submit"
             >
-              Save Material
+              {editingId ? 'Save Changes' : 'Save Material'}
             </button>
           </form>
         )}
@@ -329,11 +384,24 @@ function InstructorMaterials() {
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
           >
-            <option>All</option>
-            <option>PDF</option>
-            <option>Video</option>
-            <option>Document</option>
-            <option>Link</option>
+            <option value="All">All Types</option>
+            {CONTENT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {TYPE_LABELS[type]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="All">All Statuses</option>
+            {statusFilters.filter((s) => s !== 'All').map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABELS[status] || status}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -351,32 +419,56 @@ function InstructorMaterials() {
 
                   <div className="instructor-material-info">
                     <h3>{material.title}</h3>
-                    <p>{material.course}</p>
+                    <p>{material.course?.title || '—'}</p>
                     <span>
-                      Added on {material.date}
+                      Added on {formatDate(material.createdAt)}
                     </span>
+                    {material.description && (
+                      <span>{material.description}</span>
+                    )}
                   </div>
                 </div>
 
-                <span className="instructor-material-type">
-                  {material.type}
-                </span>
+                <div>
+                  <span className="instructor-material-type">
+                    {TYPE_LABELS[material.type] || material.type}
+                  </span>
+                  <span
+                    className={`instructor-status ${statusClass(material.status)}`}
+                    style={{ marginTop: '6px' }}
+                  >
+                    {STATUS_LABELS[material.status] || material.status}
+                  </span>
+                </div>
 
                 <div className="instructor-material-actions">
-                  <a
-                    href={material.link}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View Resource ↗
-                  </a>
+                  {material.materialUrl && (
+                    <a
+                      href={material.materialUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View Resource ↗
+                    </a>
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(material.id)}
-                  >
-                    Delete
-                  </button>
+                  {EDITABLE_STATUSES.includes(material.status) && (
+                    <>
+                      <button type="button" onClick={() => handleEdit(material)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSubmitForReview(material)}
+                        disabled={submittingId === material.id}
+                      >
+                        {submittingId === material.id ? 'Submitting...' : 'Submit'}
+                      </button>
+                      <button type="button" onClick={() => handleDelete(material.id)}>
+                        Delete
+                      </button>
+                    </>
+                  )}
                 </div>
               </article>
             ))
@@ -385,7 +477,11 @@ function InstructorMaterials() {
               <div className="instructor-material-empty">
                 <span>▤</span>
                 <h3>No materials found</h3>
-                <p>Try another search or add a new learning resource.</p>
+                <p>
+                  {materials.length === 0
+                    ? 'No materials yet — add your first learning resource.'
+                    : 'Try another search or change your filters.'}
+                </p>
               </div>
             )
           )}

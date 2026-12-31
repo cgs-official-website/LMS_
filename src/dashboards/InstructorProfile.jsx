@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from 'react'
+import { apiRequest } from '../services/api.js'
 
 function InstructorProfile() {
   const savedUser = JSON.parse(
@@ -9,9 +9,11 @@ function InstructorProfile() {
   const [profile, setProfile] = useState({
     name: savedUser.name || '',
     email: savedUser.email || '',
-    designation: 'Instructor',
-    department: 'Computer Science',
-    bio: '',
+    phone: '',
+    avatarUrl: '',
+    areaOfExpertise: '',
+    yearsExperience: null,
+    qualifications: '',
   })
 
   const [message, setMessage] = useState('')
@@ -22,26 +24,16 @@ function InstructorProfile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const token = localStorage.getItem('nexora_token')
-
-        const response = await fetch('/api/instructor/profile', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to load profile')
-        }
-
+        const data = await apiRequest('/instructor/profile')
+        const p = data.profile || {}
         setProfile({
-          name: data.profile.name || savedUser.name || '',
-          email: data.profile.email || savedUser.email || '',
-          designation: data.profile.designation || 'Instructor',
-          department: data.profile.department || 'Computer Science',
-          bio: data.profile.bio || '',
+          name: p.name || savedUser.name || '',
+          email: p.email || savedUser.email || '',
+          phone: p.phone || '',
+          avatarUrl: p.avatarUrl || '',
+          areaOfExpertise: p.areaOfExpertise || '',
+          yearsExperience: p.yearsExperience ?? null,
+          qualifications: p.qualifications || '',
         })
       } catch (err) {
         setError(err.message || 'Unable to load profile')
@@ -80,24 +72,23 @@ function InstructorProfile() {
       setMessage('')
       setError('')
 
-      const token = localStorage.getItem('nexora_token')
-
-      const response = await fetch('/api/instructor/profile', {
+      const data = await apiRequest('/instructor/profile', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(profile),
+        body: JSON.stringify({
+          name: profile.name,
+          phone: profile.phone,
+          avatarUrl: profile.avatarUrl || null,
+        }),
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to update profile')
-      }
-
-      setProfile(data.profile)
+      const p = data.profile || {}
+      setProfile((previous) => ({
+        ...previous,
+        name: p.name ?? previous.name,
+        email: p.email ?? previous.email,
+        phone: p.phone ?? '',
+        avatarUrl: p.avatarUrl ?? '',
+      }))
 
       setMessage('Your profile has been updated successfully!')
     } catch (err) {
@@ -132,7 +123,10 @@ function InstructorProfile() {
 
         <div className="profile-hero-info">
           <h2>{profile.name || 'Instructor Name'}</h2>
-          <p>{profile.designation} · {profile.department}</p>
+          <p>
+            Instructor{profile.areaOfExpertise ? ` · ${profile.areaOfExpertise}` : ''}
+            {profile.yearsExperience != null ? ` · ${profile.yearsExperience} yrs experience` : ''}
+          </p>
           <span>{profile.email}</span>
         </div>
 
@@ -174,6 +168,31 @@ function InstructorProfile() {
               />
               <small>Email address cannot be changed here.</small>
             </div>
+
+            <div className="profile-field">
+              <label htmlFor="instructor-profile-phone">Phone Number</label>
+              <input
+                id="instructor-profile-phone"
+                name="phone"
+                type="tel"
+                value={profile.phone}
+                onChange={handleChange}
+                placeholder="Enter your phone number"
+              />
+            </div>
+
+            <div className="profile-field">
+              <label htmlFor="instructor-profile-avatar">Avatar URL</label>
+              <input
+                id="instructor-profile-avatar"
+                name="avatarUrl"
+                type="url"
+                value={profile.avatarUrl}
+                onChange={handleChange}
+                placeholder="https://..."
+              />
+              <small>Optional — must be an HTTPS image link.</small>
+            </div>
           </div>
         </section>
 
@@ -192,11 +211,9 @@ function InstructorProfile() {
               </label>
               <input
                 id="instructor-profile-designation"
-                name="designation"
                 type="text"
-                value={profile.designation}
-                onChange={handleChange}
-                placeholder="Enter your designation"
+                value="Instructor"
+                disabled
               />
             </div>
 
@@ -206,24 +223,26 @@ function InstructorProfile() {
               </label>
               <input
                 id="instructor-profile-department"
-                name="department"
                 type="text"
-                value={profile.department}
-                onChange={handleChange}
-                placeholder="Enter your department"
+                value={profile.areaOfExpertise || '—'}
+                disabled
               />
+              <small>From your approved instructor application.</small>
             </div>
 
             <div className="profile-field profile-field-full">
               <label htmlFor="instructor-profile-bio">About Me</label>
               <textarea
                 id="instructor-profile-bio"
-                name="bio"
-                value={profile.bio}
-                onChange={handleChange}
-                placeholder="Write a short introduction about your teaching experience and interests..."
+                value={profile.qualifications || ''}
+                disabled
                 rows="4"
+                placeholder="No bio on file yet."
               />
+              <small>
+                Extended profile fields (bio, social links) will be editable
+                once the instructor profile schema is extended.
+              </small>
             </div>
           </div>
         </section>

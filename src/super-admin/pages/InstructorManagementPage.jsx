@@ -256,14 +256,18 @@ export default function InstructorManagementPage() {
     }
   }
 
-  async function runAiAnalysis(application) {
-    const id = application.id
-    setAiResults((prev) => ({ ...prev, [id]: { status: 'loading' } }))
+  async function resendActivationEmail(application) {
     try {
-      const data = await apiRequest(`/super-admin/instructor-applications/${id}/analyze`, { method: 'POST' })
-      setAiResults((prev) => ({ ...prev, [id]: { status: 'done', analysis: data.analysis } }))
+      setSavingId(application.id)
+      setError('')
+      const data = await apiRequest(`/super-admin/instructor-applications/${application.id}/resend-activation`, {
+        method: 'POST',
+      })
+      setToast(data.message || 'Activation email resent')
     } catch (requestError) {
-      setAiResults((prev) => ({ ...prev, [id]: { status: 'error', error: requestError.message || 'Analysis failed' } }))
+      setError(requestError.message || 'Unable to resend activation email')
+    } finally {
+      setSavingId('')
     }
   }
 
@@ -532,6 +536,18 @@ export default function InstructorManagementPage() {
                 <div className="sa-org-modal-actions">
                   <button type="button" className="sa-primary-button" disabled={savingId === selected.id || !paymentRef.trim() || onboardingFee == null} onClick={() => verifyApplicationPayment(selected)}>
                     {savingId === selected.id ? 'Verifying...' : 'Verify payment & create account'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {selected.status === 'PAYMENT_VERIFIED' && selected.createdInstructor && !selected.createdInstructor.isActive && (
+              <div className="sa-form-field-full">
+                <p className="sa-eyebrow">ACTIVATION</p>
+                <p>The instructor account is awaiting activation. Resend the secure activation email if the link expired or was not received.</p>
+                <div className="sa-org-modal-actions">
+                  <button type="button" className="sa-primary-button" disabled={savingId === selected.id} onClick={() => resendActivationEmail(selected)}>
+                    {savingId === selected.id ? 'Sending...' : 'Resend activation email'}
                   </button>
                 </div>
               </div>

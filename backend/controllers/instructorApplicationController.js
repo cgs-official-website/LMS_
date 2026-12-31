@@ -12,6 +12,8 @@ const { notifySuperAdmins } = require("../services/platformNotifications");
 
 const ACTIVATE_TOKEN_PURPOSE = "instructor_activation";
 const ACTIVATION_TOKEN_TTL = "72h";
+const PAYMENT_TOKEN_PURPOSE = "instructor_onboarding_payment";
+const PAYMENT_TOKEN_TTL = "14d";
 
 const frontendUrl = () =>
   (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
@@ -23,6 +25,29 @@ const buildActivationLink = (userId, applicationId, nonce) => {
     { expiresIn: ACTIVATION_TOKEN_TTL }
   );
   return `${frontendUrl()}/activate-instructor?token=${encodeURIComponent(token)}`;
+};
+
+// Secure link emailed to approved applicants so they can view their
+// onboarding fee and complete the (demo) payment without an account.
+const buildPaymentLink = (applicationId) => {
+  const token = jwt.sign(
+    { purpose: PAYMENT_TOKEN_PURPOSE, applicationId },
+    process.env.JWT_SECRET,
+    { expiresIn: PAYMENT_TOKEN_TTL }
+  );
+  return `${frontendUrl()}/instructor-onboarding?token=${encodeURIComponent(token)}`;
+};
+
+const verifyPaymentToken = (token) => {
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if (payload.purpose !== PAYMENT_TOKEN_PURPOSE || !payload.applicationId) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
 };
 
 const fail = (res, error, message) => {
@@ -251,6 +276,7 @@ const reviewApplication = async (req, res) => {
           ? Number(feeSetting.value)
           : "Not configured",
         currency: "INR",
+        paymentLink: buildPaymentLink(application.id),
       },
     });
   } else {
@@ -366,11 +392,178 @@ const updateOnboardingFee = async (req, res) => {
   }
 };
 
+// Shared settlement step for a verified instructor onboarding payment.
+// Records the SUCCEEDED transaction, marks the application PAYMENT_VERIFIED,
+// provisions the instructor account (INSTRUCTOR role, inactive until the
+// emailed activation link is used) and sends the notification emails.
+// Used by both Super Admin manual verification and the applicant-facing
+// demo payment endpoint.
+const settleOnboardingPayment = async ({
+  application,
+  amount,
+  provider,
+  providerReference,
+  actorId,
+  ipAddress,
+}) => {
+  // Hash outside the transaction: bcrypt is CPU-bound and would otherwise
+  // eat into the interactive-transaction timeout on a remote database.
+  const existingUserPreview = await prisma.user.findUnique({
+    where: { email: application.email },
+    select: { id: true },
+  });
+  const temporaryPasswordHash = existingUserPreview
+    ? null
+    : await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const payment = await tx.paymentTransaction.create({
+      data: {
+        type: "INSTRUCTOR_ONBOARDING_FEE",
+        status: "SUCCEEDED",
+        amount,
+        currency: "INR",
+        provider,
+        providerReference,
+        idempotencyKey: `instructor-onboarding-${application.id}`,
+        instructorApplicationId: application.id,
+      },
+    });
+
+    const updated = await tx.instructorApplication.update({
+      where: { id: application.id },
+      data: {
+        status: "PAYMENT_VERIFIED",
+        paymentVerifiedAt: new Date(),
+      },
+    });
+
+    const existingUser = await tx.user.findUnique({
+      where: { email: application.email },
+      select: { id: true, isActive: true },
+    });
+
+    let instructor = existingUser;
+    let activationLink = null;
+    let activationNonce = null;
+    let accountCreated = false;
+
+    if (existingUser) {
+      await tx.userRoleAssignment.upsert({
+        where: {
+          userId_role: { userId: existingUser.id, role: "INSTRUCTOR" },
+        },
+        update: {},
+        create: { userId: existingUser.id, role: "INSTRUCTOR" },
+      });
+    } else {
+      instructor = await tx.user.create({
+        data: {
+          name: application.name,
+          email: application.email,
+          // Random unusable password; the instructor sets their own via the
+          // signed activation link. Account stays inactive until then.
+          password: temporaryPasswordHash,
+          isActive: false,
+          roles: { create: [{ role: "INSTRUCTOR" }] },
+        },
+      });
+      accountCreated = true;
+      activationNonce = crypto.randomUUID();
+      activationLink = buildActivationLink(
+        instructor.id,
+        application.id,
+        activationNonce
+      );
+    }
+
+    await tx.instructorApplication.update({
+      where: { id: application.id },
+      data: { createdInstructorId: instructor.id },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: actorId || null,
+        action: "INSTRUCTOR_PAYMENT_VERIFIED",
+        resourceType: "InstructorApplication",
+        resourceId: application.id,
+        before: { status: application.status },
+        after: {
+          status: updated.status,
+          paymentId: payment.id,
+          instructorId: instructor.id,
+          accountCreated,
+        },
+        ipAddress: ipAddress || null,
+      },
+    });
+
+    if (accountCreated && activationNonce) {
+      await tx.auditLog.create({
+        data: {
+          actorId: actorId || null,
+          action: "INSTRUCTOR_ACTIVATION_LINK_ISSUED",
+          resourceType: "InstructorApplication",
+          resourceId: application.id,
+          after: { nonce: activationNonce, userId: instructor.id },
+          ipAddress: ipAddress || null,
+        },
+      });
+    }
+
+    return { payment, updated, instructor, activationLink, accountCreated };
+  }, { timeout: 20000 });
+
+  try {
+    await sendTriggeredTemplateEmail({
+      trigger: "INSTRUCTOR_PAYMENT_CONFIRMED",
+      recipientEmail: application.email,
+      variables: {
+        name: application.name,
+        amount,
+        currency: "INR",
+        providerReference,
+      },
+    });
+
+    if (result.accountCreated) {
+      await sendTriggeredTemplateEmail({
+        trigger: "INSTRUCTOR_ACCOUNT_ACTIVATED",
+        recipientEmail: application.email,
+        variables: {
+          name: application.name,
+          activationLink: result.activationLink,
+        },
+      });
+    } else {
+      await sendTriggeredTemplateEmail({
+        trigger: "INSTRUCTOR_WELCOME",
+        recipientEmail: application.email,
+        variables: { name: application.name },
+      });
+    }
+  } catch (emailError) {
+    console.error("Instructor payment/account email failed:", emailError.message);
+  }
+
+  await notifySuperAdmins({
+    title: "Instructor onboarding payment verified",
+    message: `${application.name} (${application.email}) completed the onboarding payment (${provider}). ${
+      result.accountCreated
+        ? "Instructor account created — activation email sent."
+        : "Existing account granted the INSTRUCTOR role."
+    }`,
+    category: "INSTRUCTOR",
+  });
+
+  return result;
+};
+
 // Super Admin: record a verified onboarding payment and provision the instructor account.
-// No payment provider is configured yet, so verification is performed by an
-// authorised Super Admin against an external receipt (UPI/bank reference).
-// The instructor account stays inactive until they set a password through the
-// signed activation link sent by email.
+// Verification is performed by an authorised Super Admin against an external
+// receipt (UPI/bank reference). The instructor account stays inactive until
+// they set a password through the signed activation link sent by email.
 const verifyOnboardingPayment = async (req, res) => {
   const providerReference =
     typeof req.body?.providerReference === "string"
@@ -446,146 +639,13 @@ const verifyOnboardingPayment = async (req, res) => {
       });
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const payment = await tx.paymentTransaction.create({
-        data: {
-          type: "INSTRUCTOR_ONBOARDING_FEE",
-          status: "SUCCEEDED",
-          amount,
-          currency: "INR",
-          provider,
-          providerReference,
-          idempotencyKey: `instructor-onboarding-${application.id}`,
-          instructorApplicationId: application.id,
-        },
-      });
-
-      const updated = await tx.instructorApplication.update({
-        where: { id: application.id },
-        data: {
-          status: "PAYMENT_VERIFIED",
-          paymentVerifiedAt: new Date(),
-        },
-      });
-
-      const existingUser = await tx.user.findUnique({
-        where: { email: application.email },
-        select: { id: true, isActive: true },
-      });
-
-      let instructor = existingUser;
-      let activationLink = null;
-      let activationNonce = null;
-      let accountCreated = false;
-
-      if (existingUser) {
-        await tx.userRoleAssignment.upsert({
-          where: {
-            userId_role: { userId: existingUser.id, role: "INSTRUCTOR" },
-          },
-          update: {},
-          create: { userId: existingUser.id, role: "INSTRUCTOR" },
-        });
-      } else {
-        const temporaryPassword = crypto.randomBytes(32).toString("hex");
-        instructor = await tx.user.create({
-          data: {
-            name: application.name,
-            email: application.email,
-            // Random unusable password; the instructor sets their own via the
-            // signed activation link. Account stays inactive until then.
-            password: await bcrypt.hash(temporaryPassword, 12),
-            isActive: false,
-            roles: { create: [{ role: "INSTRUCTOR" }] },
-          },
-        });
-        accountCreated = true;
-        activationNonce = crypto.randomUUID();
-        activationLink = buildActivationLink(
-          instructor.id,
-          application.id,
-          activationNonce
-        );
-      }
-
-      await tx.instructorApplication.update({
-        where: { id: application.id },
-        data: { createdInstructorId: instructor.id },
-      });
-
-      await tx.auditLog.create({
-        data: {
-          actorId: req.user.userId,
-          action: "INSTRUCTOR_PAYMENT_VERIFIED",
-          resourceType: "InstructorApplication",
-          resourceId: application.id,
-          before: { status: application.status },
-          after: {
-            status: updated.status,
-            paymentId: payment.id,
-            instructorId: instructor.id,
-            accountCreated,
-          },
-          ipAddress: req.ip,
-        },
-      });
-
-      if (accountCreated && activationNonce) {
-        await tx.auditLog.create({
-          data: {
-            actorId: req.user.userId,
-            action: "INSTRUCTOR_ACTIVATION_LINK_ISSUED",
-            resourceType: "InstructorApplication",
-            resourceId: application.id,
-            after: { nonce: activationNonce, userId: instructor.id },
-            ipAddress: req.ip,
-          },
-        });
-      }
-
-      return { payment, updated, instructor, activationLink, accountCreated };
-    });
-
-    try {
-      await sendTriggeredTemplateEmail({
-        trigger: "INSTRUCTOR_PAYMENT_CONFIRMED",
-        recipientEmail: application.email,
-        variables: {
-          name: application.name,
-          amount,
-          currency: "INR",
-          providerReference,
-        },
-      });
-
-      if (result.accountCreated) {
-        await sendTriggeredTemplateEmail({
-          trigger: "INSTRUCTOR_ACCOUNT_ACTIVATED",
-          recipientEmail: application.email,
-          variables: {
-            name: application.name,
-            activationLink: result.activationLink,
-          },
-        });
-      } else {
-        await sendTriggeredTemplateEmail({
-          trigger: "INSTRUCTOR_WELCOME",
-          recipientEmail: application.email,
-          variables: { name: application.name },
-        });
-      }
-    } catch (emailError) {
-      console.error("Instructor payment/account email failed:", emailError.message);
-    }
-
-    await notifySuperAdmins({
-      title: "Instructor onboarding payment verified",
-      message: `${application.name} (${application.email}) completed the onboarding payment. ${
-        result.accountCreated
-          ? "Instructor account created — activation email sent."
-          : "Existing account granted the INSTRUCTOR role."
-      }`,
-      category: "INSTRUCTOR",
+    const result = await settleOnboardingPayment({
+      application,
+      amount,
+      provider,
+      providerReference,
+      actorId: req.user.userId,
+      ipAddress: req.ip,
     });
 
     return res.json({
@@ -615,6 +675,206 @@ const verifyOnboardingPayment = async (req, res) => {
       });
     }
     return fail(res, error, "Failed to verify instructor onboarding payment");
+  }
+};
+
+// Public: return safe onboarding-payment details for an approved applicant.
+// Access is granted by the signed payment link emailed after approval.
+const getOnboardingDetails = async (req, res) => {
+  const payload = verifyPaymentToken(
+    typeof req.query?.token === "string" ? req.query.token : ""
+  );
+
+  if (!payload) {
+    return res.status(400).json({
+      message: "This payment link is invalid or has expired",
+    });
+  }
+
+  try {
+    const application = await prisma.instructorApplication.findUnique({
+      where: { id: payload.applicationId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        areaOfExpertise: true,
+        yearsExperience: true,
+        status: true,
+        createdInstructor: {
+          select: { isActive: true },
+        },
+      },
+    });
+
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    const feeSetting = await prisma.platformSetting.findUnique({
+      where: { key: ONBOARDING_FEE_KEY },
+    });
+
+    const canPay = application.status === "PAYMENT_PENDING";
+    const alreadyVerified = application.status === "PAYMENT_VERIFIED";
+
+    return res.json({
+      application: {
+        name: application.name,
+        email: application.email,
+        areaOfExpertise: application.areaOfExpertise,
+        yearsExperience: application.yearsExperience,
+        status: application.status,
+        accountActive: application.createdInstructor?.isActive === true,
+      },
+      onboardingFee:
+        canPay && feeSetting ? Number(feeSetting.value) : null,
+      currency: "INR",
+      canPay,
+      alreadyVerified,
+      feeConfigured: Boolean(feeSetting),
+    });
+  } catch (error) {
+    return fail(res, error, "Failed to fetch onboarding details");
+  }
+};
+
+// Public: applicant-facing DEMO payment for the instructor onboarding fee.
+// No real payment gateway is used — the transaction is recorded with
+// provider "DEMO" so it is clearly identifiable as simulated. Pass
+// simulateFailure=true to exercise the failed-payment retry path.
+const DEMO_PAYMENT_PROVIDER = "DEMO";
+
+const submitDemoOnboardingPayment = async (req, res) => {
+  const { token, simulateFailure } = req.body || {};
+
+  const payload = verifyPaymentToken(
+    typeof token === "string" ? token : ""
+  );
+
+  if (!payload) {
+    return res.status(400).json({
+      message: "This payment link is invalid or has expired",
+    });
+  }
+
+  try {
+    const application = await prisma.instructorApplication.findUnique({
+      where: { id: payload.applicationId },
+    });
+
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    if (application.status === "PAYMENT_VERIFIED") {
+      return res.status(409).json({
+        message: "Onboarding payment for this application is already verified",
+      });
+    }
+
+    if (application.status !== "PAYMENT_PENDING") {
+      return res.status(409).json({
+        message: "This application is not awaiting onboarding payment",
+      });
+    }
+
+    const feeSetting = await prisma.platformSetting.findUnique({
+      where: { key: ONBOARDING_FEE_KEY },
+    });
+    const amount = feeSetting ? Number(feeSetting.value) : null;
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({
+        message:
+          "The instructor onboarding fee is not configured yet. Please contact support.",
+      });
+    }
+
+    // A previously recorded successful payment must never be duplicated.
+    const existingPayment = await prisma.paymentTransaction.findFirst({
+      where: {
+        instructorApplicationId: application.id,
+        type: "INSTRUCTOR_ONBOARDING_FEE",
+        status: "SUCCEEDED",
+      },
+      select: { id: true },
+    });
+    if (existingPayment) {
+      return res.status(409).json({
+        message: "A successful onboarding payment already exists for this application",
+      });
+    }
+
+    if (simulateFailure === true) {
+      const failedPayment = await prisma.paymentTransaction.create({
+        data: {
+          type: "INSTRUCTOR_ONBOARDING_FEE",
+          status: "FAILED",
+          amount,
+          currency: "INR",
+          provider: DEMO_PAYMENT_PROVIDER,
+          providerReference: `DEMO-FAIL-${crypto.randomUUID()}`,
+          instructorApplicationId: application.id,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          action: "INSTRUCTOR_ONBOARDING_PAYMENT_FAILED",
+          resourceType: "InstructorApplication",
+          resourceId: application.id,
+          after: { paymentId: failedPayment.id, simulated: true },
+          ipAddress: req.ip,
+        },
+      });
+
+      return res.json({
+        outcome: "FAILED",
+        message:
+          "Demo payment failed (simulated). No amount was charged — you can try again.",
+        payment: {
+          id: failedPayment.id,
+          amount: Number(failedPayment.amount),
+          currency: failedPayment.currency,
+          status: failedPayment.status,
+        },
+      });
+    }
+
+    const providerReference = `DEMO-${crypto.randomUUID()}`;
+    const result = await settleOnboardingPayment({
+      application,
+      amount,
+      provider: DEMO_PAYMENT_PROVIDER,
+      providerReference,
+      actorId: null,
+      ipAddress: req.ip,
+    });
+
+    return res.json({
+      outcome: "SUCCEEDED",
+      message: result.accountCreated
+        ? "Demo payment successful. Your instructor account is being created — check your email for the activation link."
+        : "Demo payment successful. Your instructor account is ready — check your email.",
+      application: {
+        ...result.updated,
+        createdInstructorId: result.instructor.id,
+      },
+      payment: {
+        id: result.payment.id,
+        amount: Number(result.payment.amount),
+        currency: result.payment.currency,
+        status: result.payment.status,
+      },
+    });
+  } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        message: "This payment has already been recorded",
+      });
+    }
+    return fail(res, error, "Failed to process onboarding payment");
   }
 };
 
@@ -767,6 +1027,8 @@ module.exports = {
   listApplications,
   reviewApplication,
   verifyOnboardingPayment,
+  getOnboardingDetails,
+  submitDemoOnboardingPayment,
   resendActivation,
   getOnboardingFee,
   updateOnboardingFee,

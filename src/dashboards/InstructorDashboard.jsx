@@ -1,66 +1,88 @@
+import { useEffect, useState } from 'react'
+import { apiRequest } from '../services/api.js'
 
-import { useState } from 'react'
+const PERIOD_PARAM = {
+  'This Week': 'week',
+  'This Month': 'month',
+  'This Year': 'year',
+}
 
-const stats = [
-  {
-    label: 'My Courses',
-    value: '08',
-    note: 'Courses created',
-    icon: '◫',
-    type: 'courses',
-  },
-  {
-    label: 'Total Learners',
-    value: '245',
-    note: 'Across all courses',
-    icon: '♧',
-    type: 'learners',
-  },
-  {
-    label: 'Course Revenue',
-    value: '₹24,500',
-    note: 'Sample earnings',
-    icon: '↗',
-    type: 'revenue',
-  },
-  {
-    label: 'Average Rating',
-    value: '4.8 / 5',
-    note: 'Learner feedback',
-    icon: '★',
-    type: 'rating',
-  },
-]
+const STATUS_LABELS = {
+  DRAFT: 'Draft',
+  SUBMITTED: 'In Review',
+  APPROVED: 'Approved',
+  PUBLISHED: 'Published',
+  REJECTED: 'Rejected',
+}
 
-const courses = [
-  {
-    id: 1,
-    title: 'Full Stack Web Development',
-    category: 'Programming',
-    learners: 85,
-    status: 'Published',
-    progress: 78,
-  },
-  {
-    id: 2,
-    title: 'Python Programming',
-    category: 'Programming',
-    learners: 96,
-    status: 'Published',
-    progress: 65,
-  },
-  {
-    id: 3,
-    title: 'UI/UX Design Fundamentals',
-    category: 'Design',
-    learners: 64,
-    status: 'Draft',
-    progress: 0,
-  },
-]
+function statusClass(status) {
+  return (STATUS_LABELS[status] || status).toLowerCase().replace(' ', '-')
+}
 
 function InstructorDashboard() {
   const [period, setPeriod] = useState('This Month')
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    const load = async () => {
+      try {
+        setLoading(true)
+        setError('')
+        const result = await apiRequest(
+          `/instructor/dashboard?period=${PERIOD_PARAM[period] || 'month'}`
+        )
+        if (!cancelled) setData(result)
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Unable to load dashboard')
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    load()
+    return () => { cancelled = true }
+  }, [period])
+
+  const stats = data
+    ? [
+        {
+          label: 'My Courses',
+          value: String(data.stats.totalCourses).padStart(2, '0'),
+          note: `${data.stats.publishedCourses} published`,
+          icon: '◫',
+          type: 'courses',
+        },
+        {
+          label: 'Total Learners',
+          value: String(data.stats.totalLearners).padStart(2, '0'),
+          note: `In ${period.toLowerCase()}`,
+          icon: '♧',
+          type: 'learners',
+        },
+        {
+          label: 'Course Revenue',
+          value: `₹${Number(data.stats.totalRevenue).toLocaleString('en-IN')}`,
+          note: `Earnings · ${period.toLowerCase()}`,
+          icon: '↗',
+          type: 'revenue',
+        },
+        {
+          label: 'Learning Materials',
+          value: String(data.stats.contentCount).padStart(2, '0'),
+          note: 'Course content items',
+          icon: '★',
+          type: 'materials',
+        },
+      ]
+    : []
+
+  const courses = data?.courses || []
 
   return (
     <div className="instructor-dashboard-page">
@@ -115,25 +137,33 @@ function InstructorDashboard() {
         </select>
       </section>
 
+      {error && (
+        <p className="instructor-error-message" role="alert">{error}</p>
+      )}
+
       {/* Statistics */}
       <section className="instructor-stats-grid">
-        {stats.map((stat) => (
-          <article
-            className={`instructor-stat-card instructor-stat-${stat.type}`}
-            key={stat.label}
-          >
-            <div className="instructor-stat-card-top">
-              <span>{stat.label}</span>
+        {loading && !data ? (
+          <p>Loading your overview...</p>
+        ) : (
+          stats.map((stat) => (
+            <article
+              className={`instructor-stat-card instructor-stat-${stat.type}`}
+              key={stat.label}
+            >
+              <div className="instructor-stat-card-top">
+                <span>{stat.label}</span>
 
-              <span className="instructor-stat-symbol">
-                {stat.icon}
-              </span>
-            </div>
+                <span className="instructor-stat-symbol">
+                  {stat.icon}
+                </span>
+              </div>
 
-            <h3>{stat.value}</h3>
-            <p>{stat.note}</p>
-          </article>
-        ))}
+              <h3>{stat.value}</h3>
+              <p>{stat.note}</p>
+            </article>
+          ))
+        )}
       </section>
 
       {/* Course Performance */}
@@ -163,31 +193,39 @@ function InstructorDashboard() {
                 <div className="instructor-course-details">
                   <h3>{course.title}</h3>
                   <p>
-                    {course.category} <span>·</span> {course.learners} learners
+                    {course.category || 'Uncategorised'} <span>·</span> {course.learnerCount} learners
                   </p>
                 </div>
               </div>
 
               <span
-                className={`instructor-status ${course.status.toLowerCase()}`}
+                className={`instructor-status ${statusClass(course.status)}`}
               >
-                {course.status}
+                {STATUS_LABELS[course.status] || course.status}
               </span>
 
               <div className="instructor-performance-progress">
                 <div>
-                  <span>Completion</span>
-                  <strong>{course.progress}%</strong>
+                  <span>Content items</span>
+                  <strong>{course.contentCount}</strong>
                 </div>
 
                 <div className="instructor-progress-track">
                   <span
-                    style={{ width: `${course.progress}%` }}
+                    style={{
+                      width: `${Math.min(course.contentCount * 10, 100)}%`,
+                    }}
                   />
                 </div>
               </div>
             </article>
           ))}
+
+          {!loading && courses.length === 0 && (
+            <p className="instructor-empty-courses">
+              No courses yet — create your first course from My Courses.
+            </p>
+          )}
         </div>
       </section>
 
