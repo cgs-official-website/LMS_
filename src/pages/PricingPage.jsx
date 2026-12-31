@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import PlanCalculator from '../components/PlanCalculator.jsx'
 import { apiRequest } from '../services/api.js'
 
 const PERIOD_LABELS = { MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' }
-const PANEL_LABELS = {
-  student: 'Students',
-  learner: 'Learners',
-  teacher: 'Teachers',
-  instructor: 'Instructors',
-  organisation_admin: 'Organisation admin',
-}
 
 function formatPrice(plan) {
   if (plan.customQuote || plan.price === null || plan.price === undefined) return null
@@ -30,7 +24,6 @@ function pickFeaturedPlan(plans) {
 
 function PlanCard({ plan, featured }) {
   const price = formatPrice(plan)
-  const panels = (plan.includedPanels || []).map((key) => PANEL_LABELS[key] || key)
   const features = [
     ...(plan.features || []),
     ...(plan.aiFeatures || []).map((item) => `AI: ${item}`),
@@ -70,12 +63,9 @@ function PlanCard({ plan, featured }) {
         </ul>
       )}
 
-      {(panels.length > 0 || plan.courses?.length > 0) && (
+      {plan.courses?.length > 0 && (
         <div className="pp-card__entitlements">
-          {panels.length > 0 && <p>Includes {panels.join(' · ')}</p>}
-          {plan.courses?.length > 0 && (
-            <p>{plan.courses.length} course{plan.courses.length === 1 ? '' : 's'} included</p>
-          )}
+          <p>{plan.courses.length} course{plan.courses.length === 1 ? '' : 's'} included</p>
         </div>
       )}
 
@@ -174,6 +164,8 @@ function PricingPage() {
           </p>
         </div>
       </section>
+
+      <PlanCalculator />
     </div>
   )
 }

@@ -16,6 +16,9 @@ const roleRoutes = require("./routes/roleRoutes");
 const userRoutes = require("./routes/userRoutes");
 const permissionRoutes = require("./routes/permissionRoutes");
 
+const aiRoutes = require("./routes/aiRoutes");
+
+
 // Super Admin and Organisation Admin routes
 const organisationRoutes = require("./routes/organisationRoutes");
 const superAdminRoutes = require("./routes/superAdminRoutes");
@@ -132,6 +135,8 @@ app.use("/api/support", supportRoutes);
 app.use("/api/plans", planRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+
+app.use("/api/ai", aiRoutes);
 
 // Backend test
 app.get("/", (req, res) => {

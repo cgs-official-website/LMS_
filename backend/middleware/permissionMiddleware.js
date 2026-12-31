@@ -85,30 +85,30 @@ const requirePermission = (permissionKey, resolveScope) => {
           });
         }
 
-        // Organisation features are subscription-controlled: in addition to the
-        // role permission and active membership, the organisation must hold an
-        // ACTIVE subscription on an ACTIVE plan that includes this role's panel.
-        // This check is read-only — it never modifies RolePermission grants, so
-        // upgrades restore access automatically while downgrades only suspend it.
+        // Panel availability is configured per organisation by the Super Admin
+        // and is independent of subscription plans — plans only control usage
+        // entitlements (seats, storage, duration). The Organisation Admin panel
+        // is always available to an active organisation; other panels require
+        // the organisation's enabledPanels configuration. Individual user role
+        // authorization above remains the separate access gate.
         const panelKey = definition.role.toLowerCase();
-        const now = new Date();
-        const entitlement = await prisma.organisationSubscription.findFirst({
-          where: {
-            organisationId: scope.organisationId,
-            status: "ACTIVE",
-            startsAt: { lte: now },
-            endsAt: { gt: now },
-            plan: {
-              status: "ACTIVE",
-              includedPanels: { has: panelKey },
-            },
-          },
-          select: { id: true },
+        const organisation = await prisma.organisation.findFirst({
+          where: { id: scope.organisationId, status: "ACTIVE" },
+          select: { id: true, enabledPanels: true },
         });
 
-        if (!entitlement) {
+        if (!organisation) {
           return res.status(403).json({
-            message: "An active subscription entitlement is required for this organisation feature",
+            message: "An active organisation is required for this feature",
+          });
+        }
+
+        const panelAllowed = panelKey === "organisation_admin"
+          || (organisation.enabledPanels || []).includes(panelKey);
+
+        if (!panelAllowed) {
+          return res.status(403).json({
+            message: "This panel is not enabled for the organisation",
           });
         }
       } else if (!scope || scope.ownerUserId !== userId) {

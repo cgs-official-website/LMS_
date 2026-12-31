@@ -9,6 +9,7 @@ const communications = require("../controllers/communicationsController");
 const profileSettings = require("../controllers/profileSettingsController");
 const instructorApplication = require("../controllers/instructorApplicationController");
 const organisationApplication = require("../controllers/organisationApplicationController");
+const monitoring = require("../controllers/monitoringController");
 
 const router = express.Router();
 
@@ -51,6 +52,11 @@ router.patch(
 );
 
 router.post(
+  "/instructor-applications/:id/analyze",
+  instructorApplication.analyzeApplication
+);
+
+router.post(
   "/instructor-applications/:id/verify-payment",
   instructorApplication.verifyOnboardingPayment
 );
@@ -59,6 +65,10 @@ router.post(
   "/instructor-applications/:id/resend-activation",
   instructorApplication.resendActivation
 );
+
+// Organisation monitoring centre
+router.get("/organisations-monitoring", monitoring.listMonitoring);
+router.get("/organisations-monitoring/:id", monitoring.getMonitoringDetail);
 
 // Organisation applications
 router.get(

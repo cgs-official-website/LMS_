@@ -26,6 +26,11 @@ let database = {
     status: "ACTIVE",
     roleAssignments: [{ role: "ORGANISATION_ADMIN" }],
   }],
+  organisations: [{
+    id: "organisation-1",
+    status: "ACTIVE",
+    enabledPanels: ["student", "learner", "teacher", "instructor", "organisation_admin"],
+  }],
   subscriptions: [{
     id: "subscription-1",
     organisationId: "organisation-1",
@@ -97,6 +102,12 @@ function createPrismaMock(getDatabase) {
         && membership.roleAssignments.some((assignment) => (
           assignment.role === where.roleAssignments.some.role
         ))
+      )) || null,
+    },
+    organisation: {
+      findFirst: async ({ where }) => getDatabase().organisations.find((organisation) => (
+        organisation.id === where.id
+        && (!where.status || organisation.status === where.status)
       )) || null,
     },
     organisationSubscription: {
@@ -290,41 +301,45 @@ test("permission management, persistence and organisation scoping", async (t) =>
     database.inactiveUsers = database.inactiveUsers.filter((id) => id !== "organisation-admin");
   });
 
-  await t.test("organisation access requires an active subscription entitlement", async () => {
+  await t.test("organisation panel access is independent of subscription plans", async () => {
     const grantedBefore = database.rolePermissions.length;
 
-    // Downgrade: subscription no longer active -> denied even though the role
-    // permission grant and membership are still in place.
+    // Subscription state must not gate panel access: cancelled, panel-less and
+    // expired subscriptions all leave Organisation Admin access intact.
     database.subscriptions[0].status = "CANCELLED";
-    const downgraded = await request("/test/organisation/organisation-1/students", {
+    const cancelled = await request("/test/organisation/organisation-1/students", {
       userId: "organisation-admin",
     });
-    assert.equal(downgraded.status, 403);
+    assert.equal(cancelled.status, 204);
 
-    // Upgrade: entitlement restored -> access returns without touching grants.
     database.subscriptions[0].status = "ACTIVE";
-    const upgraded = await request("/test/organisation/organisation-1/students", {
-      userId: "organisation-admin",
-    });
-    assert.equal(upgraded.status, 204);
-
-    // Plan without the organisation_admin panel -> denied.
     database.subscriptions[0].plan.includedPanels = ["student"];
     const panelExcluded = await request("/test/organisation/organisation-1/students", {
       userId: "organisation-admin",
     });
-    assert.equal(panelExcluded.status, 403);
+    assert.equal(panelExcluded.status, 204);
     database.subscriptions[0].plan.includedPanels = ["organisation_admin"];
 
-    // Expired subscription window -> denied.
     database.subscriptions[0].endsAt = new Date(Date.now() - 1000);
     const expired = await request("/test/organisation/organisation-1/students", {
       userId: "organisation-admin",
     });
-    assert.equal(expired.status, 403);
+    assert.equal(expired.status, 204);
     database.subscriptions[0].endsAt = new Date(Date.now() + 86400000);
 
-    // RolePermission records are never modified by entitlement changes.
+    // Organisation status still gates access: a non-ACTIVE organisation is denied.
+    database.organisations[0].status = "SUSPENDED";
+    const suspended = await request("/test/organisation/organisation-1/students", {
+      userId: "organisation-admin",
+    });
+    assert.equal(suspended.status, 403);
+    database.organisations[0].status = "ACTIVE";
+    const restored = await request("/test/organisation/organisation-1/students", {
+      userId: "organisation-admin",
+    });
+    assert.equal(restored.status, 204);
+
+    // RolePermission records are never modified by these checks.
     assert.equal(database.rolePermissions.length, grantedBefore);
   });
 

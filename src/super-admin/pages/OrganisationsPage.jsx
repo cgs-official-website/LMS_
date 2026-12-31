@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiRequest } from '../../services/api.js'
 import {
   loadOrganisationAccess,
@@ -40,8 +41,7 @@ function OrganisationsPage() {
   const [plans] = useState(loadSubscriptionPlans)
   const [organisationAccess, setOrganisationAccess] = useState(loadOrganisationAccess)
   const availablePlans = plans.filter((plan) => plan.audience === 'Institution' && plan.status === 'Active')
-  const selectedPlan = availablePlans.find((plan) => String(plan.id) === String(form.planId))
-  const suggestedPanels = panelsSuggestedForOrganisation(form.type, selectedPlan?.panels || [])
+  const suggestedPanels = panelsSuggestedForOrganisation()
 
   async function loadOrganisations() {
     try {
@@ -68,10 +68,6 @@ function OrganisationsPage() {
         setError('Select an active institution plan before continuing.')
         return
       }
-      if (createStep === 3 && form.panels.length === 0) {
-        setError('Enable at least one panel included in the selected subscription plan.')
-        return
-      }
       setError('')
       setCreateStep((step) => step + 1)
       return
@@ -88,6 +84,7 @@ function OrganisationsPage() {
         phone: form.phone,
         registrationNumber: form.registrationNumber,
         address: form.address,
+        enabledPanels: [...new Set([...form.panels, 'organisation_admin'])],
       }
       let savedOrganisation
       if (editingOrganisation) {
@@ -159,7 +156,7 @@ function OrganisationsPage() {
       ...initialForm,
       planId: firstPlan ? String(firstPlan.id) : '',
       expiryDate: firstPlan ? getPlanExpiryDate(initialForm.startDate, firstPlan.period) : '',
-      panels: [],
+      panels: panelsSuggestedForOrganisation(),
     }
     setForm(baseForm)
     setCreateStep(1)
@@ -181,7 +178,7 @@ function OrganisationsPage() {
       planId: organisationAccess[org.id]?.planId ? String(organisationAccess[org.id].planId) : '',
       startDate: organisationAccess[org.id]?.startDate || initialForm.startDate,
       expiryDate: organisationAccess[org.id]?.expiryDate || '',
-      panels: organisationAccess[org.id]?.panels || [],
+      panels: org.enabledPanels?.length ? org.enabledPanels : (organisationAccess[org.id]?.panels || []),
     })
     setCreateStep(1)
     setError('')
@@ -191,12 +188,7 @@ function OrganisationsPage() {
   function updateOrganisationField(event) {
     const { name, value } = event.target
     if (name === 'type') {
-      const plan = availablePlans.find((item) => String(item.id) === String(form.planId))
-      setForm((previous) => ({
-        ...previous,
-        type: value,
-        panels: previous.panels.filter((panel) => panelsSuggestedForOrganisation(value, plan?.panels || []).includes(panel)),
-      }))
+      setForm((previous) => ({ ...previous, type: value }))
       return
     }
     if (name === 'planId') {
@@ -205,7 +197,6 @@ function OrganisationsPage() {
         ...previous,
         planId: value,
         expiryDate: plan ? getPlanExpiryDate(previous.startDate, plan.period) : '',
-        panels: previous.panels.filter((panel) => panelsSuggestedForOrganisation(previous.type, plan?.panels || []).includes(panel)),
       }))
       return
     }
@@ -271,14 +262,19 @@ function OrganisationsPage() {
           <p>Manage all institutions and organisations registered with NEXORA.</p>
         </div>
 
-        <button
-          className="sa-primary-button"
-          onClick={openCreate}
-        >
-          + Add Organisation
-        </button>
+        <div className="sa-page-heading-actions">
+          <Link className="sa-monitoring-button sa-monitoring-button--demo" to="/super-admin/organisations/monitoring-demo">
+            ◈ Demo Monitoring Centre
+          </Link>
+          <button
+            className="sa-primary-button"
+            onClick={openCreate}
+          >
+            + Add Organisation
+          </button>
+        </div>
       </div>
-      <p className="sa-demo-note">Organisation records, status and core details use the existing APIs. Admin information, subscriptions and panel entitlements are browser preview data.</p>
+      <p className="sa-demo-note">Organisation records, status, panel access and core details use the existing APIs. Admin information and subscription assignment remain browser preview data.</p>
 
   
       {showForm && (
@@ -286,9 +282,9 @@ function OrganisationsPage() {
           <div className="sa-org-modal sa-org-wizard">
             <div className="sa-org-modal-header">
               <div>
-                <p className="sa-eyebrow">ORGANISATION SETUP · PREVIEW ENTITLEMENTS</p>
+                <p className="sa-eyebrow">ORGANISATION SETUP</p>
                 <h2>{editingOrganisation ? `Edit ${editingOrganisation.name}` : 'Add New Organisation'}</h2>
-                <p>Organisation records use the existing API. Subscription and panel assignment are saved in this browser preview.</p>
+                <p>Organisation details and panel access are saved through the organisation API. Subscription and admin preview fields remain browser preview data.</p>
               </div>
               <button type="button" className="sa-modal-close" onClick={() => { setShowForm(false); setEditingOrganisation(null) }} aria-label="Close setup">×</button>
             </div>
@@ -362,7 +358,7 @@ function OrganisationsPage() {
                         <span>Price: {selectedPlan.price} / {selectedPlan.period}</span>
                         <span>Subscription status: Active after confirmation</span>
                         <span>Features: {selectedPlan.features.join(' · ')}</span>
-                        <span>Plan panels: {PANEL_OPTIONS.filter((panel) => selectedPlan.panels?.includes(panel.key)).map((panel) => panel.label).join(', ') || 'No panels configured'}</span>
+                        <span>Usage limits: {selectedPlan.limits || 'Configured by plan'}</span>
                       </div>
                     ) : <p className="sa-form-field-full">Select an active institution plan to preview price, billing, features and entitlements.</p>
                   })()}
@@ -373,35 +369,31 @@ function OrganisationsPage() {
               {createStep === 3 && (
                 <>
                   <div className="sa-form-section-title">Panel Access Configuration</div>
-                  <p className="sa-form-field-full sa-demo-note">Suggested panels for {formatType(form.type)} are shown below. No panel is granted automatically; select only the panels this organisation has purchased and needs.</p>
+                  <p className="sa-form-field-full sa-demo-note">Panel access is configured per organisation and is independent of the subscription plan. The Organisation Admin panel is always enabled. Each user still needs an authorised role and permissions.</p>
                   <div className="sa-form-field-full sa-panel-suggestions">
-                    <span>Suggested: {suggestedPanels.map((key) => PANEL_OPTIONS.find((panel) => panel.key === key)?.label).filter(Boolean).join(', ') || 'No panels are included in this plan for the selected organisation type.'}</span>
-                    <button type="button" className="sa-modal-cancel" onClick={() => setForm((previous) => ({ ...previous, panels: suggestedPanels }))} disabled={!suggestedPanels.length}>Apply suggestions</button>
+                    <span>All NEXORA panels are available to every organisation regardless of plan.</span>
+                    <button type="button" className="sa-modal-cancel" onClick={() => setForm((previous) => ({ ...previous, panels: suggestedPanels }))} disabled={!suggestedPanels.length}>Enable all panels</button>
                   </div>
                   <fieldset className="sa-panel-fieldset sa-form-field-full">
                     <legend>Enabled panels</legend>
                     <div className="sa-panel-options">
                       {PANEL_OPTIONS.map((panel) => {
-                        const plan = availablePlans.find((item) => String(item.id) === String(form.planId))
-                        const panelAllowedByType = form.type !== 'CORPORATE' || ['learner', 'instructor'].includes(panel.key)
-                        const includedInPlan = Boolean(plan?.panels?.includes(panel.key))
+                        const alwaysEnabled = panel.key === 'organisation_admin'
                         return (
                           <label key={panel.key}>
                             <input
                               type="checkbox"
-                              checked={form.panels.includes(panel.key)}
+                              checked={alwaysEnabled || form.panels.includes(panel.key)}
                               onChange={() => togglePanel(panel.key)}
-                              disabled={!includedInPlan || !panelAllowedByType}
+                              disabled={alwaysEnabled}
                             />
                             {panel.label}
-                            {!includedInPlan && <small>Not included in plan</small>}
-                            {includedInPlan && !panelAllowedByType && <small>Not available for this organisation type</small>}
+                            {alwaysEnabled && <small>Always enabled</small>}
                           </label>
                         )
                       })}
                     </div>
                   </fieldset>
-                  <div className="sa-preview-notice sa-form-field-full">Panel entitlements control which panels an organisation can offer. Each user still needs an authorised role and permissions. Individual learner subscriptions are limited to Learner Panel only.</div>
                 </>
               )}
 
@@ -413,9 +405,9 @@ function OrganisationsPage() {
                     <div><span>Contact</span><strong>{form.email} · {form.phone || 'No contact number'}</strong><small>{form.address || 'Address not provided'}</small></div>
                     <div><span>Organisation Admin · Preview</span><strong>{form.adminName}</strong><small>{form.adminEmail}</small></div>
                     <div><span>Subscription</span><strong>{availablePlans.find((plan) => String(plan.id) === String(form.planId))?.name || 'No plan selected'}</strong><small>{availablePlans.find((plan) => String(plan.id) === String(form.planId))?.price || ''} · {form.startDate} to {form.expiryDate}</small></div>
-                    <div className="sa-form-field-full"><span>Enabled Panels</span><strong>{PANEL_OPTIONS.filter((panel) => form.panels.includes(panel.key)).map((panel) => panel.label).join(', ')}</strong></div>
+                    <div className="sa-form-field-full"><span>Enabled Panels</span><strong>{PANEL_OPTIONS.filter((panel) => panel.key === 'organisation_admin' || form.panels.includes(panel.key)).map((panel) => panel.label).join(', ')}</strong></div>
                   </div>
-                  <div className="sa-preview-notice sa-form-field-full">The organisation will be created and activated using the existing organisation APIs. Admin information, subscription assignment and panel entitlements remain browser preview data until backend support is added.</div>
+                  <div className="sa-preview-notice sa-form-field-full">The organisation and its panel configuration will be saved through the organisation API. Admin information and subscription assignment remain browser preview data.</div>
                 </>
               )}
 
@@ -423,7 +415,7 @@ function OrganisationsPage() {
                 <button type="button" className="sa-modal-cancel" onClick={() => { setShowForm(false); setEditingOrganisation(null) }}>Cancel</button>
                 {createStep > 1 && <button type="button" className="sa-modal-cancel" onClick={() => { setError(''); setCreateStep((step) => step - 1) }}>Back</button>}
                 <button className="sa-primary-button" type="submit" disabled={saving || (createStep === 2 && availablePlans.length === 0)}>
-                  {saving ? 'Saving...' : createStep < 4 ? 'Continue' : editingOrganisation ? 'Save Organisation & Preview Access' : 'Confirm & Activate'}
+                  {saving ? 'Saving...' : createStep < 4 ? 'Continue' : editingOrganisation ? 'Save Organisation' : 'Confirm & Activate'}
                 </button>
               </div>
             </form>
@@ -510,7 +502,7 @@ function OrganisationsPage() {
               <div><span>Subscription Validity · Preview</span><strong>{organisationAccess[detailsOrganisation.id] ? `${organisationAccess[detailsOrganisation.id].startDate} – ${organisationAccess[detailsOrganisation.id].expiryDate}` : 'No dates assigned'}</strong></div>
               <div><span>Organisation Admin · Preview</span><strong>{organisationAccess[detailsOrganisation.id]?.adminName || 'Not provided'}</strong></div>
               <div><span>Admin Email · Preview</span><strong>{organisationAccess[detailsOrganisation.id]?.adminEmail || 'Not provided'}</strong></div>
-              <div className="sa-form-field-full"><span>Enabled Panels · Preview</span><strong>{(organisationAccess[detailsOrganisation.id]?.panels || []).map((key) => PANEL_OPTIONS.find((panel) => panel.key === key)?.label).filter(Boolean).join(', ') || 'No panels configured'}</strong></div>
+              <div className="sa-form-field-full"><span>Enabled Panels</span><strong>{PANEL_OPTIONS.filter((panel) => panel.key === 'organisation_admin' || (detailsOrganisation.enabledPanels || []).includes(panel.key)).map((panel) => panel.label).join(', ') || 'No panels configured'}</strong></div>
             </div>
             <div className="sa-org-modal-actions">
               <button
