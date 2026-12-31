@@ -1,104 +1,65 @@
-
 import { useEffect, useState } from 'react'
-const initialCourses = [
-  {
-    id: 1,
-    title: 'Full Stack Web Development',
-    category: 'Programming',
-    level: 'Intermediate',
-    learners: 85,
-    rating: 4.7,
-    lessons: 12,
-    progress: 78,
-    status: 'Published',
-    image: 'code',
-  },
-  {
-    id: 2,
-    title: 'Python Programming',
-    category: 'Programming',
-    level: 'Beginner',
-    learners: 96,
-    rating: 4.6,
-    lessons: 14,
-    progress: 65,
-    status: 'Published',
-    image: 'python',
-  },
-  {
-    id: 3,
-    title: 'UI/UX Design Fundamentals',
-    category: 'Design',
-    level: 'Beginner',
-    learners: 64,
-    rating: 4.8,
-    lessons: 10,
-    progress: 0,
-    status: 'Draft',
-    image: 'design',
-  },
-]
+import { apiRequest } from '../services/api.js'
+
+const STATUS_LABELS = {
+  DRAFT: 'Draft',
+  SUBMITTED: 'In Review',
+  APPROVED: 'Approved',
+  PUBLISHED: 'Published',
+  REJECTED: 'Rejected',
+}
+
+const EDITABLE_STATUSES = ['DRAFT', 'REJECTED']
+
+const emptyForm = {
+  title: '',
+  category: '',
+  level: 'Beginner',
+  description: '',
+  durationWeeks: '',
+  price: '',
+}
+
+function statusLabel(status) {
+  return STATUS_LABELS[status] || status
+}
+
+function statusClass(status) {
+  return statusLabel(status).toLowerCase().replace(' ', '-')
+}
 
 function InstructorCourses() {
- const [courses, setCourses] = useState([])
-const [loading, setLoading] = useState(true)
-const [error, setError] = useState('')
+  const [courses, setCourses] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [viewMode, setViewMode] = useState('grid')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [submittingId, setSubmittingId] = useState(null)
+  const [form, setForm] = useState(emptyForm)
 
-  const [form, setForm] = useState({
-    title: '',
-    category: '',
-    level: 'Beginner',
-    status: 'Draft',
-  })
-
-useEffect(() => {
-  const controller = new AbortController()
-
-  const fetchCourses = async () => {
+  const loadCourses = async () => {
     try {
       setLoading(true)
       setError('')
-
-      const token = localStorage.getItem('nexora_token')
-
-      const response = await fetch('/api/instructor/courses', {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        signal: controller.signal,
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to load courses')
-      }
-
+      const data = await apiRequest('/instructor/courses')
       setCourses(data.courses || [])
     } catch (err) {
-      if (err.name !== 'AbortError') {
-        setError(err.message || 'Unable to load courses')
-      }
+      setError(err.message || 'Unable to load courses')
     } finally {
-      if (!controller.signal.aborted) {
-        setLoading(false)
-      }
+      setLoading(false)
     }
   }
 
-  fetchCourses()
-
-  return () => controller.abort()
-}, [])
+  useEffect(() => {
+    loadCourses()
+  }, [])
 
   const filteredCourses = courses.filter((course) => {
-    const matchesSearch = `${course.title} ${course.category}`
+    const matchesSearch = `${course.title} ${course.category || ''}`
       .toLowerCase()
       .includes(search.toLowerCase())
 
@@ -108,124 +69,122 @@ useEffect(() => {
     return matchesSearch && matchesStatus
   })
 
+  const statusFilters = ['All', ...Array.from(new Set(courses.map((c) => c.status)))]
+
+  const courseCounts = statusFilters.reduce((acc, status) => {
+    acc[status] =
+      status === 'All'
+        ? courses.length
+        : courses.filter((course) => course.status === status).length
+    return acc
+  }, {})
+
   const resetForm = () => {
-    setForm({
-      title: '',
-      category: '',
-      level: 'Beginner',
-      status: 'Draft',
-    })
+    setForm(emptyForm)
     setEditingId(null)
     setShowForm(false)
   }
 
-  
-const handleSubmit = async (e) => {
-  e.preventDefault()
+  const handleSubmit = async (e) => {
+    e.preventDefault()
 
-  try {
-    setError('')
+    try {
+      setError('')
+      setNotice('')
 
-    const token = localStorage.getItem('nexora_token')
-
-    const response = await fetch(
-      editingId
-        ? `/api/instructor/courses/${editingId}`
-        : '/api/instructor/courses',
-      {
-        method: editingId ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(form),
+      const payload = {
+        title: form.title,
+        category: form.category || null,
+        level: form.level || null,
+        description: form.description || null,
+        durationWeeks: form.durationWeeks === '' ? null : Number(form.durationWeeks),
+        price: form.price === '' ? null : Number(form.price),
       }
-    )
 
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Unable to save course')
-    }
-
-    if (editingId) {
-      setCourses((previous) =>
-        previous.map((course) =>
-          course.id === editingId ? data.course : course
-        )
+      const data = await apiRequest(
+        editingId ? `/instructor/courses/${editingId}` : '/instructor/courses',
+        {
+          method: editingId ? 'PATCH' : 'POST',
+          body: JSON.stringify(payload),
+        }
       )
-    } else {
-      setCourses((previous) => [...previous, data.course])
+
+      if (editingId) {
+        setCourses((previous) =>
+          previous.map((course) =>
+            course.id === editingId ? data.course : course
+          )
+        )
+      } else {
+        setCourses((previous) => [data.course, ...previous])
+      }
+
+      setNotice(editingId ? 'Course updated.' : 'Course draft created.')
+      resetForm()
+    } catch (err) {
+      setError(err.message || 'Unable to save course')
     }
-
-    resetForm()
-  } catch (err) {
-    setError(err.message || 'Unable to save course')
   }
-}
-
 
   const handleEdit = (course) => {
     setForm({
-      title: course.title,
-      category: course.category,
-      level: course.level,
-      status: course.status,
+      title: course.title || '',
+      category: course.category || '',
+      level: course.level || 'Beginner',
+      description: course.description || '',
+      durationWeeks: course.durationWeeks ?? '',
+      price: course.price ?? '',
     })
-
     setEditingId(course.id)
     setShowForm(true)
   }
 
-  
-const handleDelete = async (id) => {
-  if (!window.confirm('Are you sure you want to delete this course?')) {
-    return
-  }
-
-  try {
-    setError('')
-
-    const token = localStorage.getItem('nexora_token')
-
-    const response = await fetch(`/api/instructor/courses/${id}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Unable to delete course')
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this course?')) {
+      return
     }
 
-    setCourses((previous) =>
-      previous.filter((course) => course.id !== id)
-    )
-  } catch (err) {
-    setError(err.message || 'Unable to delete course')
+    try {
+      setError('')
+      await apiRequest(`/instructor/courses/${id}`, { method: 'DELETE' })
+      setCourses((previous) => previous.filter((course) => course.id !== id))
+    } catch (err) {
+      setError(err.message || 'Unable to delete course')
+    }
   }
-}
 
-
-  const courseCounts = {
-    All: courses.length,
-    Published: courses.filter((course) => course.status === 'Published').length,
-    Draft: courses.filter((course) => course.status === 'Draft').length,
-    Archived: courses.filter((course) => course.status === 'Archived').length,
+  const handleSubmitForReview = async (course) => {
+    try {
+      setSubmittingId(course.id)
+      setError('')
+      setNotice('')
+      await apiRequest(`/instructor/courses/${course.id}/submit`, {
+        method: 'POST',
+      })
+      setNotice(`"${course.title}" submitted for review.`)
+      await loadCourses()
+    } catch (err) {
+      setError(err.message || 'Unable to submit course for review')
+    } finally {
+      setSubmittingId(null)
+    }
   }
 
   return (
     <div className="teacher-dashboard instructor-courses-page">
       {loading && <p>Loading courses...</p>}
 
-{error && (
-  <p className="instructor-error-message">
-    {error}
-  </p>
-)}
+      {error && (
+        <p className="instructor-error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {notice && (
+        <p className="instructor-error-message" role="status">
+          {notice}
+        </p>
+      )}
 
       <header className="instructor-courses-header">
         <div>
@@ -271,13 +230,14 @@ const handleDelete = async (id) => {
         </div>
 
         <div className="instructor-course-filters">
-          {['All', 'Published', 'Draft', 'Archived'].map((status) => (
+          {statusFilters.map((status) => (
             <button
               key={status}
               className={statusFilter === status ? 'selected' : ''}
               onClick={() => setStatusFilter(status)}
             >
-              {status} <span>{courseCounts[status]}</span>
+              {status === 'All' ? 'All' : statusLabel(status)}{' '}
+              <span>{courseCounts[status]}</span>
             </button>
           ))}
         </div>
@@ -323,7 +283,6 @@ const handleDelete = async (id) => {
 
           <label>Category</label>
           <input
-            required
             value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value })}
             placeholder="Example: Programming"
@@ -339,15 +298,32 @@ const handleDelete = async (id) => {
             <option>Advanced</option>
           </select>
 
-          <label>Course Status</label>
-          <select
-            value={form.status}
-            onChange={(e) => setForm({ ...form, status: e.target.value })}
-          >
-            <option>Draft</option>
-            <option>Published</option>
-            <option>Archived</option>
-          </select>
+          <label>Description</label>
+          <textarea
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            placeholder="Describe your course..."
+            rows="3"
+          />
+
+          <label>Duration (weeks)</label>
+          <input
+            type="number"
+            min="1"
+            value={form.durationWeeks}
+            onChange={(e) => setForm({ ...form, durationWeeks: e.target.value })}
+            placeholder="Example: 8"
+          />
+
+          <label>Price (₹, optional)</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={form.price}
+            onChange={(e) => setForm({ ...form, price: e.target.value })}
+            placeholder="Leave empty if not individually purchasable"
+          />
 
           <div className="instructor-form-actions">
             <button type="submit" className="instructor-primary-button">
@@ -366,68 +342,85 @@ const handleDelete = async (id) => {
         {filteredCourses.map((course) => (
           <article className="instructor-course-card" key={course.id}>
 
-            <div className={`instructor-course-cover ${course.image}`}>
-              <span className={`instructor-status ${course.status.toLowerCase()}`}>
-                {course.status}
+            <div className="instructor-course-cover new">
+              <span className={`instructor-status ${statusClass(course.status)}`}>
+                {statusLabel(course.status)}
               </span>
 
-              <span className="instructor-cover-symbol">
-                {course.image === 'python' ? '🐍' :
-                  course.image === 'design' ? '✎' :
-                    course.image === 'new' ? '✦' : '</>'}
-              </span>
+              <span className="instructor-cover-symbol">✦</span>
             </div>
 
             <div className="instructor-course-card-body">
 
               <h2>{course.title}</h2>
               <p className="instructor-course-category">
-                ◈ {course.category} · {course.level}
+                ◈ {course.category || 'Uncategorised'} · {course.level || '—'}
               </p>
+
+              {course.rejectionReason && (
+                <p className="instructor-course-category">
+                  Rejected: {course.rejectionReason}
+                </p>
+              )}
 
               <div className="instructor-course-metrics">
                 <div>
-                  <strong>{course.learners}</strong>
+                  <strong>{course.learnerCount ?? 0}</strong>
                   <span>Learners</span>
                 </div>
 
                 <div>
-                  <strong>★ {course.rating || '—'}</strong>
+                  <strong>—</strong>
                   <span>Rating</span>
                 </div>
 
                 <div>
-                  <strong>{course.lessons}</strong>
-                  <span>Lessons</span>
+                  <strong>{course._count?.contents ?? 0}</strong>
+                  <span>Content</span>
                 </div>
               </div>
 
               <div className="instructor-course-progress">
                 <div>
-                  <span>Course progress</span>
-                  <strong>{course.progress}%</strong>
+                  <span>Assessments</span>
+                  <strong>{course._count?.assessments ?? 0}</strong>
                 </div>
 
                 <div className="instructor-course-progress-track">
-                  <span style={{ width: `${course.progress}%` }} />
+                  <span
+                    style={{
+                      width: `${Math.min((course._count?.contents ?? 0) * 10, 100)}%`,
+                    }}
+                  />
                 </div>
               </div>
 
               <div className="instructor-course-actions">
-                <button onClick={() => handleEdit(course)}>
-                  ✎ Edit
-                </button>
+                {EDITABLE_STATUSES.includes(course.status) && (
+                  <>
+                    <button onClick={() => handleEdit(course)}>
+                      ✎ Edit
+                    </button>
 
-                <button onClick={() => handleDelete(course.id)}>
-                  × Delete
-                </button>
+                    <button onClick={() => handleDelete(course.id)}>
+                      × Delete
+                    </button>
+
+                    <button
+                      onClick={() => handleSubmitForReview(course)}
+                      disabled={submittingId === course.id}
+                    >
+                      {submittingId === course.id ? 'Submitting...' : 'Submit for review'}
+                    </button>
+                  </>
+                )}
               </div>
 
             </div>
           </article>
         ))}
 
-        {filteredCourses.length === 0 && (
+        {filteredCourses.length === 0 && !loading && (
           <div className="instructor-empty-courses">
             <span>⌕</span>
             <h3>No courses found</h3>

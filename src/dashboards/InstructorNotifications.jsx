@@ -1,158 +1,72 @@
-
 import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from '../services/api.js'
 
-const notificationTypes = [
-  'Assignment',
-  'Learner Activity',
-  'Discussion',
-  'Course Update',
-  'System',
-]
-
-async function notificationRequest(path, method = 'GET', body = null) {
-  const token = localStorage.getItem('nexora_token')
-
-  const options = {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-  }
-
-  if (body) {
-    options.body = JSON.stringify(body)
-  }
-
-  const response = await fetch(`/api/instructor/notifications${path}`, options)
-  const data = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    throw new Error(data.message || 'Something went wrong.')
-  }
-
-  return data
+function formatDateTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  return `${date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
 }
 
 function InstructorNotifications() {
   const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const [searchTerm, setSearchTerm] = useState('')
-  const [typeFilter, setTypeFilter] = useState('All')
+  const [categoryFilter, setCategoryFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
+  const [expandedId, setExpandedId] = useState(null)
+  const [replyText, setReplyText] = useState('')
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  // Fetch notifications from backend
+  const loadNotifications = async () => {
+    try {
+      setLoading(true)
+      setError('')
+      const data = await apiRequest('/notifications/mine')
+      setNotifications(data.notifications || [])
+      setUnreadCount(data.unreadCount || 0)
+    } catch (err) {
+      setError(err.message || 'Unable to load notifications.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
-    let isMounted = true
-
-    async function fetchNotifications() {
-      try {
-        setLoading(true)
-        setError('')
-
-        const data = await notificationRequest('/')
-
-        if (isMounted) {
-          setNotifications(data.notifications || [])
-        }
-      } catch (err) {
-        if (isMounted) {
-          setError(err.message || 'Unable to load notifications.')
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
-      }
-    }
-
-    fetchNotifications()
-
-    return () => {
-      isMounted = false
-    }
+    loadNotifications()
   }, [])
 
-  const unreadCount = notifications.filter(
-    (item) => !item.read,
-  ).length
-
-  const readCount = notifications.filter(
-    (item) => item.read,
-  ).length
-
-  const activeTypes = useMemo(
-    () => new Set(notifications.map((item) => item.type)).size,
+  const categories = useMemo(
+    () => [...new Set(notifications.map((item) => item.category).filter(Boolean))],
     [notifications],
   )
 
   const filteredNotifications = notifications.filter((item) => {
     const search = searchTerm.toLowerCase()
-
     const matchesSearch =
-      item.title.toLowerCase().includes(search) ||
-      item.message.toLowerCase().includes(search) ||
-      item.course.toLowerCase().includes(search)
-
-    const matchesType =
-      typeFilter === 'All' || item.type === typeFilter
-
+      (item.title || '').toLowerCase().includes(search) ||
+      (item.message || '').toLowerCase().includes(search)
+    const matchesCategory = categoryFilter === 'All' || item.category === categoryFilter
     const matchesStatus =
       statusFilter === 'All' ||
-      (statusFilter === 'Unread' && !item.read) ||
-      (statusFilter === 'Read' && item.read)
-
-    return matchesSearch && matchesType && matchesStatus
+      (statusFilter === 'Unread' && !item.isRead) ||
+      (statusFilter === 'Read' && item.isRead)
+    return matchesSearch && matchesCategory && matchesStatus
   })
 
-  // Mark all notifications as read
-  async function markAllAsRead() {
+  const markRead = async (id) => {
     try {
       setActionLoading(true)
       setError('')
-
-      const data = await notificationRequest(
-        '/mark-all-read',
-        'PUT',
+      await apiRequest(`/notifications/${id}/read`, { method: 'PATCH' })
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === id ? { ...item, isRead: true, readAt: new Date().toISOString() } : item,
+        ),
       )
-
-      setNotifications(data.notifications || [])
-    } catch (err) {
-      setError(err.message || 'Unable to update notifications.')
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  // Toggle one notification's read status
-  async function toggleReadStatus(id) {
-    const item = notifications.find(
-      (notification) => notification.id === id,
-    )
-
-    if (!item) return
-
-    try {
-      setActionLoading(true)
-      setError('')
-
-      const data = await notificationRequest(
-        `/${id}/read`,
-        'PUT',
-        { read: !item.read },
-      )
-
-      if (data.notification) {
-        setNotifications((current) =>
-          current.map((notification) =>
-            notification.id === id
-              ? data.notification
-              : notification,
-          ),
-        )
-      }
+      setUnreadCount((count) => Math.max(0, count - 1))
     } catch (err) {
       setError(err.message || 'Unable to update notification.')
     } finally {
@@ -160,63 +74,85 @@ function InstructorNotifications() {
     }
   }
 
-  // Delete one notification
-  async function deleteNotification(id) {
+  const markAllAsRead = async () => {
+    const unread = notifications.filter((item) => !item.isRead)
+    if (unread.length === 0) return
     try {
       setActionLoading(true)
       setError('')
-
-      const data = await notificationRequest(
-        `/${id}`,
-        'DELETE',
+      await Promise.all(
+        unread.map((item) =>
+          apiRequest(`/notifications/${item.id}/read`, { method: 'PATCH' }),
+        ),
       )
-
-      setNotifications(data.notifications || [])
+      setNotifications((current) =>
+        current.map((item) => ({ ...item, isRead: true, readAt: item.readAt || new Date().toISOString() })),
+      )
+      setUnreadCount(0)
+      setNotice('All notifications marked as read.')
     } catch (err) {
-      setError(err.message || 'Unable to delete notification.')
+      setError(err.message || 'Unable to update notifications.')
+      loadNotifications()
     } finally {
       setActionLoading(false)
     }
   }
 
-  // Clear all read notifications
-  async function clearReadNotifications() {
+  const toggleExpand = (item) => {
+    if (expandedId === item.id) {
+      setExpandedId(null)
+      return
+    }
+    setExpandedId(item.id)
+    setReplyText('')
+    if (!item.isRead) markRead(item.id)
+  }
+
+  const sendReply = async (item) => {
+    const message = replyText.trim()
+    if (!message) return
     try {
       setActionLoading(true)
       setError('')
-
-      const data = await notificationRequest(
-        '/clear-read',
-        'DELETE',
+      setNotice('')
+      const data = await apiRequest(`/notifications/${item.id}/replies`, {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+      })
+      const me = JSON.parse(localStorage.getItem('nexora_user') || '{}')
+      const reply = { ...data.reply, sender: { name: me.name || 'You' } }
+      setNotifications((current) =>
+        current.map((notification) =>
+          notification.id === item.id
+            ? { ...notification, replies: [...(notification.replies || []), reply] }
+            : notification,
+        ),
       )
-
-      setNotifications(data.notifications || [])
+      setReplyText('')
+      setNotice('Reply sent.')
     } catch (err) {
-      setError(err.message || 'Unable to clear notifications.')
+      setError(err.message || 'Unable to send reply.')
     } finally {
       setActionLoading(false)
     }
   }
 
-  function getNotificationSymbol(type) {
+  const getNotificationSymbol = (category) => {
     const symbols = {
-      Assignment: 'A',
-      'Learner Activity': 'L',
-      Discussion: 'D',
-      'Course Update': 'C',
-      System: 'S',
+      SYSTEM: 'S',
+      COURSE: 'C',
+      PAYMENT: '₹',
+      SUPPORT: '!',
+      GENERAL: 'N',
     }
-
-    return symbols[type] || 'N'
+    return symbols[(category || '').toUpperCase()] || (category ? category[0].toUpperCase() : 'N')
   }
 
   return (
     <div className="instructor-notifications-page">
       <div className="instructor-notifications-header">
         <div>
-          <span className="instructor-header-label">
-            UPDATES & COMMUNICATION
-          </span>
+          <span className="instructor-eyebrow">INSTRUCTOR WORKSPACE</span>
           <h1>Notifications</h1>
           <p>
             Stay informed about course updates, learner activities,
@@ -225,8 +161,8 @@ function InstructorNotifications() {
         </div>
 
         <div className="instructor-notifications-header-count">
-          <span>Notification Types</span>
-          <strong>{String(activeTypes).padStart(2, '0')}</strong>
+          <span>Unread</span>
+          <strong>{String(unreadCount).padStart(2, '0')}</strong>
         </div>
       </div>
 
@@ -245,13 +181,13 @@ function InstructorNotifications() {
 
         <div className="instructor-notifications-stat">
           <span>Read</span>
-          <strong>{String(readCount).padStart(2, '0')}</strong>
+          <strong>{String(notifications.length - unreadCount).padStart(2, '0')}</strong>
           <small>Already viewed</small>
         </div>
 
         <div className="instructor-notifications-stat">
-          <span>Notification Categories</span>
-          <strong>{String(activeTypes).padStart(2, '0')}</strong>
+          <span>Categories</span>
+          <strong>{String(categories.length).padStart(2, '0')}</strong>
           <small>Different update types</small>
         </div>
       </div>
@@ -267,9 +203,10 @@ function InstructorNotifications() {
         </div>
 
         {error && (
-          <p className="instructor-notifications-error" role="alert">
-            {error}
-          </p>
+          <p className="instructor-notifications-error" role="alert">{error}</p>
+        )}
+        {notice && (
+          <p className="instructor-notifications-error" role="status" style={{ color: '#527b5c' }}>{notice}</p>
         )}
 
         <div className="instructor-notifications-toolbar">
@@ -283,22 +220,14 @@ function InstructorNotifications() {
             />
           </div>
 
-          <select
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value)}
-          >
+          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
             <option value="All">All Categories</option>
-            {notificationTypes.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
+            {categories.map((category) => (
+              <option key={category} value={category}>{category}</option>
             ))}
           </select>
 
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option value="All">All Notifications</option>
             <option value="Unread">Unread</option>
             <option value="Read">Read</option>
@@ -314,15 +243,6 @@ function InstructorNotifications() {
           >
             Mark All as Read
           </button>
-
-          <button
-            type="button"
-            className="instructor-notifications-clear"
-            onClick={clearReadNotifications}
-            disabled={readCount === 0 || actionLoading}
-          >
-            Clear Read Notifications
-          </button>
         </div>
 
         <div className="instructor-notifications-list">
@@ -335,56 +255,86 @@ function InstructorNotifications() {
               {filteredNotifications.map((item) => (
                 <div
                   key={item.id}
-                  className={`instructor-notification-item ${
-                    item.read ? 'read' : 'unread'
-                  }`}
+                  className={`instructor-notification-item ${item.isRead ? 'read' : 'unread'}`}
                 >
-                  <div className="instructor-notification-symbol">
-                    {getNotificationSymbol(item.type)}
+                  <div
+                    className="instructor-notification-symbol"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => toggleExpand(item)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === 'Enter' && toggleExpand(item)}
+                  >
+                    {getNotificationSymbol(item.category)}
                   </div>
 
                   <div className="instructor-notification-main">
                     <div className="instructor-notification-title-row">
                       <h3>{item.title}</h3>
-
-                      {!item.read && (
-                        <span className="instructor-notification-new">
-                          NEW
-                        </span>
-                      )}
+                      {!item.isRead && <span className="instructor-notification-new">NEW</span>}
                     </div>
 
                     <p>{item.message}</p>
 
                     <div className="instructor-notification-meta">
-                      <span className="instructor-notification-category">
-                        {item.type}
-                      </span>
-                      <span>{item.course}</span>
-                      <span>
-                        {item.date} · {item.time}
-                      </span>
+                      {item.category && (
+                        <span className="instructor-notification-category">{item.category}</span>
+                      )}
+                      {item.createdBy?.name && <span>From {item.createdBy.name}</span>}
+                      <span>{formatDateTime(item.createdAt)}</span>
                     </div>
+
+                    {expandedId === item.id && (
+                      <div style={{ marginTop: '12px' }}>
+                        {(item.replies || []).length > 0 && (
+                          <div style={{ marginBottom: '10px' }}>
+                            {item.replies.map((reply) => (
+                              <div key={reply.id} style={{ padding: '6px 0', borderTop: '1px solid #e8ded4', fontSize: '0.9em' }}>
+                                <strong>{reply.sender?.name || 'User'}</strong>
+                                <span style={{ color: '#6d5a68' }}> · {formatDateTime(reply.createdAt)}</span>
+                                <p style={{ margin: '2px 0 0' }}>{reply.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <input
+                            type="text"
+                            placeholder="Write a reply..."
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            style={{ flex: 1 }}
+                          />
+                          <button
+                            type="button"
+                            className="instructor-notifications-mark-all"
+                            onClick={() => sendReply(item)}
+                            disabled={actionLoading || !replyText.trim()}
+                          >
+                            Reply
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="instructor-notification-item-actions">
                     <button
                       type="button"
                       className="instructor-notification-read-btn"
-                      onClick={() => toggleReadStatus(item.id)}
-                      disabled={actionLoading}
+                      onClick={() => markRead(item.id)}
+                      disabled={actionLoading || item.isRead}
                     >
-                      {item.read ? 'Mark Unread' : 'Mark Read'}
+                      {item.isRead ? 'Read' : 'Mark Read'}
                     </button>
 
                     <button
                       type="button"
-                      className="instructor-notification-delete-btn"
-                      onClick={() => deleteNotification(item.id)}
-                      disabled={actionLoading}
-                      aria-label={`Delete ${item.title}`}
+                      className="instructor-notification-read-btn"
+                      onClick={() => toggleExpand(item)}
                     >
-                      Delete
+                      {expandedId === item.id ? 'Close' : 'View / Reply'}
                     </button>
                   </div>
                 </div>
@@ -394,7 +344,9 @@ function InstructorNotifications() {
                 <div className="instructor-notifications-empty">
                   <h3>No notifications found</h3>
                   <p>
-                    Try changing your search or filter selection.
+                    {notifications.length === 0
+                      ? 'You have no notifications yet.'
+                      : 'Try changing your search or filter selection.'}
                   </p>
                 </div>
               )}

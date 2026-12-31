@@ -1,206 +1,111 @@
-
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { apiRequest } from '../services/api.js'
 
-const courses = [
-  'Full Stack Web Development',
-  'Python Programming',
-  'UI/UX Design Fundamentals',
-]
+const TYPE_LABELS = {
+  VIDEO: 'Video',
+  PDF: 'PDF',
+  DOCUMENT: 'Document',
+  SLIDES: 'Slides',
+  REFERENCE: 'Reference',
+  OTHER: 'Other',
+}
 
-const emptyForm = {
-  title: '',
-  course: courses[0],
-  type: 'Video',
-  duration: '',
-  status: 'Draft',
+const STATUS_LABELS = {
+  DRAFT: 'Draft',
+  UNDER_REVIEW: 'Under Review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  PUBLISHED: 'Published',
+}
+
+const statusClass = (status) =>
+  (STATUS_LABELS[status] || status).toLowerCase().replaceAll(' ', '-')
+
+const formatDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString('en-GB', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      })
+    : '—'
+
+function getLessonIcon(type) {
+  const icons = {
+    VIDEO: '▶',
+    PDF: '▤',
+    DOCUMENT: '▧',
+    SLIDES: '▦',
+    REFERENCE: '↗',
+    OTHER: '▤',
+  }
+  return icons[type] || '▤'
 }
 
 function InstructorLessons() {
-  const [lessons, setLessons] = useState([])
+  const [contents, setContents] = useState([])
+  const [courses, setCourses] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [typeFilter, setTypeFilter] = useState('All')
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [form, setForm] = useState(emptyForm)
+  const [courseFilter, setCourseFilter] = useState('All')
 
-  // Load lessons from backend
   useEffect(() => {
-    const controller = new AbortController()
-
-    const fetchLessons = async () => {
+    const load = async () => {
       try {
         setLoading(true)
         setError('')
-
-        const token = localStorage.getItem('nexora_token')
-
-        const response = await fetch('/api/instructor/lessons', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal: controller.signal,
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to load lessons.')
-        }
-
-        setLessons(data.lessons || [])
+        const [contentData, courseData] = await Promise.all([
+          apiRequest('/instructor/content'),
+          apiRequest('/instructor/courses'),
+        ])
+        setContents(contentData.contents || [])
+        setCourses(courseData.courses || [])
       } catch (err) {
-        if (err.name !== 'AbortError') {
-          setError(err.message || 'Unable to load lessons.')
-        }
+        setError(err.message || 'Unable to load lessons.')
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-        }
+        setLoading(false)
       }
     }
-
-    fetchLessons()
-
-    return () => controller.abort()
+    load()
   }, [])
 
-  const filteredLessons = useMemo(() => {
-    return lessons.filter((lesson) => {
+  const stats = useMemo(() => {
+    const byStatus = { PUBLISHED: 0, UNDER_REVIEW: 0, DRAFT: 0 }
+    contents.forEach((item) => {
+      if (item.status === 'PUBLISHED') byStatus.PUBLISHED += 1
+      else if (item.status === 'UNDER_REVIEW' || item.status === 'APPROVED') byStatus.UNDER_REVIEW += 1
+      else if (item.status === 'DRAFT' || item.status === 'REJECTED') byStatus.DRAFT += 1
+    })
+    return { total: contents.length, ...byStatus }
+  }, [contents])
+
+  const filteredContents = useMemo(() => {
+    return contents.filter((item) => {
       const matchesSearch =
-        lesson.title.toLowerCase().includes(search.toLowerCase()) ||
-        lesson.course.toLowerCase().includes(search.toLowerCase())
-
-      const matchesStatus =
-        statusFilter === 'All' || lesson.status === statusFilter
-
-      const matchesType =
-        typeFilter === 'All' || lesson.type === typeFilter
-
-      return matchesSearch && matchesStatus && matchesType
+        (item.title || '').toLowerCase().includes(search.toLowerCase()) ||
+        (item.course?.title || '').toLowerCase().includes(search.toLowerCase())
+      const matchesStatus = statusFilter === 'All' || item.status === statusFilter
+      const matchesType = typeFilter === 'All' || item.type === typeFilter
+      const matchesCourse = courseFilter === 'All' || item.courseId === courseFilter
+      return matchesSearch && matchesStatus && matchesType && matchesCourse
     })
-  }, [lessons, search, statusFilter, typeFilter])
+  }, [contents, search, statusFilter, typeFilter, courseFilter])
 
-  const publishedCount = lessons.filter(
-    (lesson) => lesson.status === 'Published'
-  ).length
-
-  const draftCount = lessons.filter(
-    (lesson) => lesson.status === 'Draft'
-  ).length
-
-  const openAddForm = () => {
-    setEditingId(null)
-    setForm(emptyForm)
-    setError('')
-    setShowForm(true)
-  }
-
-  const openEditForm = (lesson) => {
-    setEditingId(lesson.id)
-
-    setForm({
-      title: lesson.title,
-      course: lesson.course,
-      type: lesson.type,
-      duration: lesson.duration,
-      status: lesson.status,
+  const groupedByCourse = useMemo(() => {
+    const groups = new Map()
+    filteredContents.forEach((item) => {
+      const key = item.course?.id || 'unknown'
+      const title = item.course?.title || 'Unknown course'
+      if (!groups.has(key)) groups.set(key, { id: key, title, items: [] })
+      groups.get(key).items.push(item)
     })
+    return [...groups.values()]
+  }, [filteredContents])
 
-    setError('')
-    setShowForm(true)
-  }
-
-  // Create or update lesson
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-
-    try {
-      setError('')
-
-      const token = localStorage.getItem('nexora_token')
-
-      const url = editingId
-        ? `/api/instructor/lessons/${editingId}`
-        : '/api/instructor/lessons'
-
-      const response = await fetch(url, {
-        method: editingId ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(form),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to save lesson.')
-      }
-
-      if (editingId) {
-        setLessons((current) =>
-          current.map((lesson) =>
-            lesson.id === editingId ? data.lesson : lesson
-          )
-        )
-      } else {
-        setLessons((current) => [data.lesson, ...current])
-      }
-
-      setForm(emptyForm)
-      setEditingId(null)
-      setShowForm(false)
-    } catch (err) {
-      setError(err.message || 'Unable to save lesson.')
-    }
-  }
-
-  // Delete lesson
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this lesson?')) {
-      return
-    }
-
-    try {
-      setError('')
-
-      const token = localStorage.getItem('nexora_token')
-
-      const response = await fetch(`/api/instructor/lessons/${id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to delete lesson.')
-      }
-
-      setLessons((current) =>
-        current.filter((lesson) => lesson.id !== id)
-      )
-    } catch (err) {
-      setError(err.message || 'Unable to delete lesson.')
-    }
-  }
-
-  const getLessonIcon = (type) => {
-    const icons = {
-      Video: '▶',
-      Document: '▤',
-      Text: '≡',
-    }
-
-    return icons[type] || '▤'
-  }
+  const statusFilters = ['All', ...Array.from(new Set(contents.map((c) => c.status)))]
 
   return (
     <div className="instructor-lessons-page">
@@ -208,20 +113,18 @@ function InstructorLessons() {
         <div>
           <span className="instructor-eyebrow">INSTRUCTOR WORKSPACE</span>
           <h1>Lesson Management</h1>
-          <p>Create and organise lessons for your courses.</p>
+          <p>View your course curriculum — lessons are course content items.</p>
         </div>
 
-        <span className="instructor-header-label">
-          LEARNING CONTENT
-        </span>
+        <Link to="/instructor-preview/materials" className="instructor-header-label" style={{ textDecoration: 'none' }}>
+          MANAGE IN MATERIALS →
+        </Link>
       </header>
 
       {loading && <p>Loading lessons...</p>}
 
       {error && (
-        <p role="alert" style={{ color: '#b54747' }}>
-          {error}
-        </p>
+        <p role="alert" style={{ color: '#b54747' }}>{error}</p>
       )}
 
       <section className="instructor-lessons-banner">
@@ -229,8 +132,8 @@ function InstructorLessons() {
           <span>LESSON MANAGEMENT</span>
           <h2>Structure learning, one lesson at a time.</h2>
           <p>
-            Organise your course content and manage published
-            lessons and drafts in one place.
+            Your lessons are the content items in each course. Create, edit and
+            submit them for review from Course Materials.
           </p>
         </div>
         <div className="instructor-lessons-banner-icon">▤</div>
@@ -239,20 +142,26 @@ function InstructorLessons() {
       <section className="instructor-lessons-stats">
         <div className="instructor-lesson-stat">
           <span>Total Lessons</span>
-          <strong>{lessons.length}</strong>
-          <small>Across all courses</small>
+          <strong>{stats.total}</strong>
+          <small>Content items across your courses</small>
         </div>
 
         <div className="instructor-lesson-stat">
-          <span>Published Lessons</span>
-          <strong>{publishedCount}</strong>
-          <small>Available content</small>
+          <span>Published</span>
+          <strong>{stats.PUBLISHED}</strong>
+          <small>Live for learners</small>
         </div>
 
         <div className="instructor-lesson-stat">
-          <span>Draft Lessons</span>
-          <strong>{draftCount}</strong>
-          <small>Under preparation</small>
+          <span>Under Review</span>
+          <strong>{stats.UNDER_REVIEW}</strong>
+          <small>Awaiting Super Admin approval</small>
+        </div>
+
+        <div className="instructor-lesson-stat">
+          <span>Drafts</span>
+          <strong>{stats.DRAFT}</strong>
+          <small>Including rejected items</small>
         </div>
       </section>
 
@@ -260,120 +169,17 @@ function InstructorLessons() {
         <div className="instructor-lessons-heading">
           <div>
             <h2>Course Lessons</h2>
-            <p>Manage and organise your lesson content.</p>
+            <p>Grouped by course — ordered by creation date.</p>
           </div>
 
-          <button
+          <Link
+            to="/instructor-preview/materials"
             className="instructor-lesson-add-btn"
-            onClick={openAddForm}
-            disabled={loading}
+            style={{ textDecoration: 'none' }}
           >
-            + Add Lesson
-          </button>
+            + Add Content in Materials
+          </Link>
         </div>
-
-        {showForm && (
-          <form
-            className="instructor-lesson-form"
-            onSubmit={handleSubmit}
-          >
-            <div className="instructor-lessons-heading">
-              <div>
-                <h2>{editingId ? 'Edit Lesson' : 'Create New Lesson'}</h2>
-                <p>Enter the lesson details below.</p>
-              </div>
-            </div>
-
-            <div className="instructor-lesson-form-grid">
-              <label>
-                Lesson Title
-                <input
-                  type="text"
-                  value={form.title}
-                  onChange={(e) =>
-                    setForm({ ...form, title: e.target.value })
-                  }
-                  placeholder="Enter lesson title"
-                  required
-                />
-              </label>
-
-              <label>
-                Course
-                <select
-                  value={form.course}
-                  onChange={(e) =>
-                    setForm({ ...form, course: e.target.value })
-                  }
-                >
-                  {courses.map((course) => (
-                    <option key={course} value={course}>
-                      {course}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Lesson Type
-                <select
-                  value={form.type}
-                  onChange={(e) =>
-                    setForm({ ...form, type: e.target.value })
-                  }
-                >
-                  <option>Video</option>
-                  <option>Document</option>
-                  <option>Text</option>
-                </select>
-              </label>
-
-              <label>
-                Duration
-                <input
-                  type="text"
-                  value={form.duration}
-                  onChange={(e) =>
-                    setForm({ ...form, duration: e.target.value })
-                  }
-                  placeholder="Example: 30 min"
-                  required
-                />
-              </label>
-
-              <label>
-                Status
-                <select
-                  value={form.status}
-                  onChange={(e) =>
-                    setForm({ ...form, status: e.target.value })
-                  }
-                >
-                  <option>Draft</option>
-                  <option>Published</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="instructor-lesson-form-actions">
-              <button type="submit" className="instructor-lesson-add-btn">
-                {editingId ? 'Save Changes' : 'Create Lesson'}
-              </button>
-
-              <button
-                type="button"
-                className="instructor-lesson-cancel-btn"
-                onClick={() => {
-                  setShowForm(false)
-                  setEditingId(null)
-                  setForm(emptyForm)
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
 
         <div className="instructor-lessons-controls">
           <input
@@ -383,74 +189,83 @@ function InstructorLessons() {
             placeholder="Search lessons or courses..."
           />
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option>All</option>
-            <option>Published</option>
-            <option>Draft</option>
+          <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+            <option value="All">All Courses</option>
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>{course.title}</option>
+            ))}
           </select>
 
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option>All</option>
-            <option>Video</option>
-            <option>Document</option>
-            <option>Text</option>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            {statusFilters.map((status) => (
+              <option key={status} value={status}>
+                {status === 'All' ? 'All Statuses' : STATUS_LABELS[status] || status}
+              </option>
+            ))}
+          </select>
+
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <option value="All">All Types</option>
+            {Object.entries(TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
           </select>
         </div>
 
         <div className="instructor-lessons-list">
-          {loading ? (
-            <p>Loading lessons...</p>
-          ) : filteredLessons.length > 0 ? (
-            filteredLessons.map((lesson) => (
-              <article className="instructor-lesson-card" key={lesson.id}>
-                <div className="instructor-lesson-icon">
-                  {getLessonIcon(lesson.type)}
-                </div>
+          {!loading && groupedByCourse.length > 0 ? (
+            groupedByCourse.map((group) => (
+              <div key={group.id} style={{ marginBottom: '24px' }}>
+                <h3 style={{ margin: '0 0 10px', color: '#705b6d' }}>{group.title}</h3>
+                {group.items.map((lesson) => (
+                  <article className="instructor-lesson-card" key={lesson.id}>
+                    <div className="instructor-lesson-icon">
+                      {getLessonIcon(lesson.type)}
+                    </div>
 
-                <div className="instructor-lesson-info">
-                  <h3>{lesson.title}</h3>
-                  <p>{lesson.course}</p>
+                    <div className="instructor-lesson-info">
+                      <h3>{lesson.title}</h3>
+                      <p>{group.title}</p>
 
-                  <div className="instructor-lesson-meta">
-                    <span>{lesson.type}</span>
-                    <span>{lesson.duration}</span>
-                    <span>{lesson.date}</span>
-                  </div>
-                </div>
+                      <div className="instructor-lesson-meta">
+                        <span>{TYPE_LABELS[lesson.type] || lesson.type}</span>
+                        <span>{formatDate(lesson.createdAt)}</span>
+                        {lesson.description && <span>{lesson.description}</span>}
+                      </div>
+                    </div>
 
-                <span
-                  className={`instructor-lesson-status ${
-                    lesson.status === 'Published' ? 'published' : 'draft'
-                  }`}
-                >
-                  {lesson.status}
-                </span>
+                    <span className={`instructor-lesson-status ${statusClass(lesson.status)}`}>
+                      {STATUS_LABELS[lesson.status] || lesson.status}
+                    </span>
 
-                <div className="instructor-lesson-actions">
-                  <button onClick={() => openEditForm(lesson)}>
-                    Edit
-                  </button>
-
-                  <button
-                    className="delete"
-                    onClick={() => handleDelete(lesson.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
+                    <div className="instructor-lesson-actions">
+                      {lesson.materialUrl && (
+                        <a
+                          href={lesson.materialUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="instructor-lesson-add-btn"
+                          style={{ textDecoration: 'none', fontSize: '0.85em', padding: '6px 12px' }}
+                        >
+                          View ↗
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
             ))
           ) : (
-            <div className="instructor-lesson-empty">
-              <h3>No lessons found</h3>
-              <p>Try changing your search or filters.</p>
-            </div>
+            !loading && (
+              <div className="instructor-lesson-empty">
+                <h3>No lessons found</h3>
+                <p>
+                  {contents.length === 0
+                    ? 'No course content yet — add materials in Course Materials to build your lessons.'
+                    : 'Try changing your search or filters.'}
+                </p>
+              </div>
+            )
           )}
         </div>
       </section>

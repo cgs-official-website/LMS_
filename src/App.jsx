@@ -17,6 +17,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import PricingPage from './pages/PricingPage.jsx'
 import InstructorApplicationPage from './pages/InstructorApplicationPage.jsx'
 import InstructorActivationPage from './pages/InstructorActivationPage.jsx'
+import InstructorOnboardingPage from './pages/InstructorOnboardingPage.jsx'
 import OrganisationApplicationPage from './pages/OrganisationApplicationPage.jsx'
 import OrganisationAdminActivationPage from './pages/OrganisationAdminActivationPage.jsx'
 import MessagesPage from './pages/MessagesPage.jsx'
@@ -201,6 +202,10 @@ function App() {
           <Route
             path="/activate-instructor"
             element={<InstructorActivationPage />}
+          />
+          <Route
+            path="/instructor-onboarding"
+            element={<InstructorOnboardingPage />}
           />
           <Route
             path="/organisation-application"

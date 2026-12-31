@@ -1,53 +1,18 @@
-
 import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from '../services/api.js'
 
 const periodOptions = [
-  { value: '7', label: 'Last 7 Days' },
-  { value: '30', label: 'Last 30 Days' },
-  { value: '90', label: 'Last 90 Days' },
+  { value: '7', label: 'Last 7 Days', days: 7 },
+  { value: '30', label: 'Last 30 Days', days: 30 },
+  { value: '90', label: 'Last 90 Days', days: 90 },
+  { value: 'all', label: 'All Time', days: null },
 ]
 
-const activityData = {
-  7: [
-    { label: 'Mon', learners: 32, completions: 18 },
-    { label: 'Tue', learners: 45, completions: 25 },
-    { label: 'Wed', learners: 38, completions: 22 },
-    { label: 'Thu', learners: 55, completions: 31 },
-    { label: 'Fri', learners: 48, completions: 27 },
-    { label: 'Sat', learners: 62, completions: 36 },
-    { label: 'Sun', learners: 52, completions: 30 },
-  ],
-  30: [
-    { label: 'Week 1', learners: 42, completions: 24 },
-    { label: 'Week 2', learners: 55, completions: 32 },
-    { label: 'Week 3', learners: 68, completions: 41 },
-    { label: 'Week 4', learners: 85, completions: 53 },
-  ],
-  90: [
-    { label: 'Month 1', learners: 48, completions: 28 },
-    { label: 'Month 2', learners: 65, completions: 39 },
-    { label: 'Month 3', learners: 85, completions: 54 },
-  ],
-}
-
-function weightedAverage(courses, field) {
-  const totalLearners = courses.reduce(
-    (total, course) => total + course.learners,
-    0,
-  )
-
-  if (!totalLearners) return 0
-
-  const total = courses.reduce(
-    (sum, course) => sum + course[field] * course.learners,
-    0,
-  )
-
-  return Math.round(total / totalLearners)
-}
+const inr = (value) =>
+  `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 function InstructorReports() {
-  const [courses, setCourses] = useState([])
+  const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -60,38 +25,15 @@ function InstructorReports() {
         setLoading(true)
         setError('')
 
-        const token = localStorage.getItem('nexora_token')
-
-        if (!token) {
-          throw new Error('Please log in again to view reports.')
+        const period = periodOptions.find((p) => p.value === selectedPeriod)
+        const params = new URLSearchParams()
+        if (period.days) {
+          const from = new Date(Date.now() - period.days * 24 * 60 * 60 * 1000)
+          params.set('from', from.toISOString())
         }
 
-        const response = await fetch('/api/instructor/reports', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to fetch reports.')
-        }
-
-        const formattedCourses = (data.courses || []).map((course) => ({
-          id: course.id,
-          name: course.title,
-          category: course.category || 'General',
-          learners: Number(course.learners) || 0,
-          completion: Number(course.completion) || 0,
-          averageScore: Number(course.averageScore) || 0,
-          engagement: Number(course.engagement) || 0,
-          submissions: Number(course.submissions) || 0,
-          gradedAssessments: Number(course.gradedAssessments) || 0,
-          pendingAssessments: Number(course.pendingAssessments) || 0,
-        }))
-
-        setCourses(formattedCourses)
+        const data = await apiRequest(`/instructor/reports?${params.toString()}`)
+        setReport(data)
       } catch (err) {
         setError(err.message || 'Something went wrong while loading reports.')
       } finally {
@@ -100,70 +42,54 @@ function InstructorReports() {
     }
 
     fetchReports()
-  }, [])
+  }, [selectedPeriod])
+
+  const courses = report?.courses || []
+  const overview = report?.overview || {}
+  const series = report?.series || []
 
   const visibleCourses = useMemo(
-    () =>
-      courses.filter(
-        (course) =>
-          selectedCourse === 'All' || course.name === selectedCourse,
-      ),
+    () => courses.filter((c) => selectedCourse === 'All' || c.id === selectedCourse),
     [courses, selectedCourse],
   )
 
-  const totalLearners = visibleCourses.reduce(
-    (total, course) => total + course.learners,
-    0,
-  )
-
-  const averageCompletion = weightedAverage(
-    visibleCourses,
-    'completion',
-  )
-
-  const averageScore = weightedAverage(
-    visibleCourses,
-    'averageScore',
-  )
-
-  const averageEngagement = weightedAverage(
-    visibleCourses,
-    'engagement',
-  )
-
-  const totalSubmissions = visibleCourses.reduce(
-    (total, course) => total + course.submissions,
-    0,
-  )
-
-  const totalGradedAssessments = visibleCourses.reduce(
-    (total, course) => total + course.gradedAssessments,
-    0,
-  )
-
-  const chartData = useMemo(
-    () => activityData[selectedPeriod],
-    [selectedPeriod],
-  )
+  const totals = useMemo(() => {
+    const revenue = { PENDING: 0, ALLOCATED: 0, PAID: 0, total: 0 }
+    let learners = 0
+    let salesTotal = 0
+    let content = 0
+    let assessments = 0
+    for (const course of visibleCourses) {
+      learners += course.learnerCount || 0
+      salesTotal += course.salesTotal || 0
+      content += course.contentCount || 0
+      assessments += course.assessmentCount || 0
+      for (const key of Object.keys(revenue)) {
+        revenue[key] += course.revenue?.[key] || 0
+      }
+    }
+    return { revenue, learners, salesTotal, content, assessments }
+  }, [visibleCourses])
 
   const maximumActivity = Math.max(
-    ...chartData.map((item) => item.learners),
+    ...series.map((item) => Math.max(item.purchases, item.attempts)),
     1,
   )
 
   const topCourse = [...visibleCourses].sort(
-    (a, b) => b.averageScore - a.averageScore,
+    (a, b) => (b.revenue?.total || 0) - (a.revenue?.total || 0),
   )[0]
+
+  const periodLabel =
+    periodOptions.find((p) => p.value === selectedPeriod)?.label || ''
 
   if (loading) {
     return (
       <div className="instructor-reports-page">
         <div className="instructor-reports-header">
           <div>
-            <span className="instructor-header-label">
-              PERFORMANCE INSIGHTS
-            </span>
-            <h1>Reports & Analytics</h1>
+            <span className="instructor-header-label">PERFORMANCE INSIGHTS</span>
+            <h1>Reports &amp; Analytics</h1>
             <p>Loading your course reports...</p>
           </div>
         </div>
@@ -176,11 +102,9 @@ function InstructorReports() {
       <div className="instructor-reports-page">
         <div className="instructor-reports-header">
           <div>
-            <span className="instructor-header-label">
-              PERFORMANCE INSIGHTS
-            </span>
-            <h1>Reports & Analytics</h1>
-            <p>{error}</p>
+            <span className="instructor-header-label">PERFORMANCE INSIGHTS</span>
+            <h1>Reports &amp; Analytics</h1>
+            <p role="alert">{error}</p>
           </div>
         </div>
       </div>
@@ -191,25 +115,17 @@ function InstructorReports() {
     <div className="instructor-reports-page">
       <div className="instructor-reports-header">
         <div>
-          <span className="instructor-header-label">
-            PERFORMANCE INSIGHTS
-          </span>
-          <h1>Reports & Analytics</h1>
+          <span className="instructor-header-label">PERFORMANCE INSIGHTS</span>
+          <h1>Reports &amp; Analytics</h1>
           <p>
-            Understand course performance, learner progress and
-            engagement through learning reports.
+            Understand course performance, learner purchases and assessment
+            activity through real learning data.
           </p>
         </div>
 
         <div className="instructor-reports-header-count">
           <span>Reporting Period</span>
-          <strong>
-            {selectedPeriod === '7'
-              ? '7 Days'
-              : selectedPeriod === '30'
-                ? '30 Days'
-                : '90 Days'}
-          </strong>
+          <strong>{periodLabel.replace('Last ', '')}</strong>
         </div>
       </div>
 
@@ -223,8 +139,8 @@ function InstructorReports() {
           >
             <option value="All">All Courses</option>
             {courses.map((course) => (
-              <option key={course.id} value={course.name}>
-                {course.name}
+              <option key={course.id} value={course.id}>
+                {course.title}
               </option>
             ))}
           </select>
@@ -249,83 +165,78 @@ function InstructorReports() {
       <div className="instructor-reports-stats">
         <div className="instructor-reports-stat">
           <span>Total Learners</span>
-          <strong>{totalLearners}</strong>
-          <small>Across selected courses</small>
+          <strong>{totals.learners}</strong>
+          <small>Unique paid learners in period</small>
         </div>
 
         <div className="instructor-reports-stat">
-          <span>Completion Rate</span>
-          <strong>{averageCompletion}%</strong>
-          <small>Average learner progress</small>
+          <span>Your Revenue</span>
+          <strong>{inr(totals.revenue.total)}</strong>
+          <small>Instructor share, in period</small>
         </div>
 
         <div className="instructor-reports-stat">
-          <span>Average Assessment Score</span>
-          <strong>{averageScore}%</strong>
-          <small>Based on learner records</small>
+          <span>Course Sales</span>
+          <strong>{inr(totals.salesTotal)}</strong>
+          <small>Gross purchase value, in period</small>
         </div>
 
         <div className="instructor-reports-stat">
-          <span>Active Learner Rate</span>
-          <strong>{averageEngagement}%</strong>
-          <small>Percentage of active learners</small>
+          <span>Avg Assessment Score</span>
+          <strong>
+            {overview.averageScore == null ? '—' : Number(overview.averageScore).toFixed(1)}
+          </strong>
+          <small>Raw average of graded scores, in period</small>
         </div>
       </div>
 
       <div className="instructor-reports-chart-section">
         <div className="instructor-reports-section-heading">
           <div>
-            <h2>Learner Activity Overview</h2>
-            <p>
-              Illustrative learner activity and completion values.
-            </p>
+            <h2>Learning Activity Overview</h2>
+            <p>Paid purchases and assessment attempts over {periodLabel.toLowerCase()}.</p>
           </div>
-          <span>
-            {periodOptions.find(
-              (period) => period.value === selectedPeriod,
-            )?.label}
-          </span>
+          <span>{periodLabel}</span>
         </div>
 
         <div className="instructor-reports-chart-legend">
           <span>
             <i className="activity-legend-learners" />
-            Learner Activity
+            Purchases
           </span>
           <span>
             <i className="activity-legend-completions" />
-            Completions
+            Assessment Attempts
           </span>
         </div>
 
         <div className="instructor-reports-bar-chart">
-          {chartData.map((item) => (
-            <div className="instructor-reports-bar-group" key={item.label}>
-              <div className="instructor-reports-bars">
-                <div
-                  className="instructor-reports-bar learners-bar"
-                  style={{
-                    height: `${(item.learners / maximumActivity) * 100}%`,
-                  }}
-                  title={`${item.learners} illustrative learner activities`}
-                />
-                <div
-                  className="instructor-reports-bar completions-bar"
-                  style={{
-                    height: `${(item.completions / maximumActivity) * 100}%`,
-                  }}
-                  title={`${item.completions} illustrative completions`}
-                />
+          {series.length === 0 ? (
+            <p>No activity in this period.</p>
+          ) : (
+            series.map((item) => (
+              <div className="instructor-reports-bar-group" key={item.label}>
+                <div className="instructor-reports-bars">
+                  <div
+                    className="instructor-reports-bar learners-bar"
+                    style={{ height: `${(item.purchases / maximumActivity) * 100}%` }}
+                    title={`${item.purchases} purchases`}
+                  />
+                  <div
+                    className="instructor-reports-bar completions-bar"
+                    style={{ height: `${(item.attempts / maximumActivity) * 100}%` }}
+                    title={`${item.attempts} assessment attempts`}
+                  />
+                </div>
+                <span>{item.label}</span>
               </div>
-              <span>{item.label}</span>
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
         <div className="instructor-reports-chart-note">
           <span>
-            This chart uses illustrative sample data, not recorded learner
-            activity. The period filter changes this chart only.
+            Chart shows real purchase and attempt timestamps for your courses.
           </span>
         </div>
       </div>
@@ -334,9 +245,7 @@ function InstructorReports() {
         <div className="instructor-reports-section-heading">
           <div>
             <h2>Course Performance</h2>
-            <p>
-              Compare learner outcomes across your courses.
-            </p>
+            <p>Compare learners, sales and revenue across your courses.</p>
           </div>
           <span>{visibleCourses.length} courses</span>
         </div>
@@ -346,70 +255,49 @@ function InstructorReports() {
             <thead>
               <tr>
                 <th>Course</th>
+                <th>Status</th>
                 <th>Learners</th>
-                <th>Completion</th>
-                <th>Average Score</th>
-                <th>Active Learners</th>
-                <th>Submissions</th>
+                <th>Sales (gross)</th>
+                <th>Your Revenue</th>
+                <th>Revenue Status</th>
+                <th>Materials (all time)</th>
+                <th>Assessments (all time)</th>
               </tr>
             </thead>
 
             <tbody>
-              {visibleCourses.map((course) => (
-                <tr key={course.id}>
-                  <td>
-                    <div className="instructor-report-course-name">
-                      <strong>{course.name}</strong>
-                      <span>{course.category}</span>
-                    </div>
-                  </td>
-
-                  <td>
-                    <strong className="instructor-report-number">
-                      {course.learners}
-                    </strong>
-                  </td>
-
-                  <td>
-                    <div className="instructor-report-metric">
-                      <strong>{course.completion}%</strong>
-                      <div className="instructor-report-progress-track">
-                        <div
-                          className="instructor-report-progress-fill"
-                          style={{ width: `${course.completion}%` }}
-                        />
+              {visibleCourses.map((course) => {
+                const revenue = course.revenue || {}
+                const pending = (revenue.PENDING || 0) + (revenue.ALLOCATED || 0)
+                return (
+                  <tr key={course.id}>
+                    <td>
+                      <div className="instructor-report-course-name">
+                        <strong>{course.title}</strong>
+                        <span>Created {new Date(course.createdAt).toLocaleDateString('en-GB')}</span>
                       </div>
-                    </div>
-                  </td>
-
-                  <td>
-                    <strong className="instructor-report-number">
-                      {course.averageScore}%
-                    </strong>
-                  </td>
-
-                  <td>
-                    <strong className="instructor-report-number">
-                      {course.engagement}%
-                    </strong>
-                  </td>
-
-                  <td>
-                    <strong className="instructor-report-number">
-                      {course.submissions}
-                    </strong>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td><span className={`instructor-status ${course.status.toLowerCase()}`}>{course.status}</span></td>
+                    <td><strong className="instructor-report-number">{course.learnerCount}</strong></td>
+                    <td><strong className="instructor-report-number">{inr(course.salesTotal)}</strong></td>
+                    <td><strong className="instructor-report-number">{inr(revenue.total)}</strong></td>
+                    <td>
+                      <span style={{ fontSize: '0.85em', color: '#6d5a68' }}>
+                        Paid {inr(revenue.PAID)}{pending > 0 ? ` · Pending ${inr(pending)}` : ''}
+                      </span>
+                    </td>
+                    <td><strong className="instructor-report-number">{course.contentCount}</strong></td>
+                    <td><strong className="instructor-report-number">{course.assessmentCount}</strong></td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
 
           {visibleCourses.length === 0 && (
             <div className="instructor-reports-empty">
               <h3>No course data available</h3>
-              <p>
-                No learner records are currently available for this selection.
-              </p>
+              <p>No courses or records are currently available for this selection.</p>
             </div>
           )}
         </div>
@@ -417,27 +305,27 @@ function InstructorReports() {
 
       <div className="instructor-reports-insights">
         <div className="instructor-reports-insight-card">
-          <span>Assignment Submissions</span>
-          <strong>{totalSubmissions}</strong>
-          <p>
-            Total recorded assignment submissions for the selected courses.
-          </p>
+          <span>Revenue — Paid</span>
+          <strong>{inr(totals.revenue.PAID)}</strong>
+          <p>Instructor share already paid out via allocations.</p>
         </div>
 
         <div className="instructor-reports-insight-card">
-          <span>Graded Assessments</span>
-          <strong>{totalGradedAssessments}</strong>
-          <p>
-            Assessment records that have been graded for the selected courses.
-          </p>
+          <span>Revenue — Pending</span>
+          <strong>{inr(totals.revenue.PENDING + totals.revenue.ALLOCATED)}</strong>
+          <p>Allocated but not yet paid to you.</p>
         </div>
 
         <div className="instructor-reports-insight-card">
-          <span>Top Performing Course</span>
-          <strong>
-            {topCourse ? topCourse.name : 'No data'}
-          </strong>
-          <p>Based on the average learner score.</p>
+          <span>Assessment Attempts</span>
+          <strong>{overview.totalAttempts || 0}</strong>
+          <p>{overview.gradedAttempts || 0} graded in this period.</p>
+        </div>
+
+        <div className="instructor-reports-insight-card">
+          <span>Top Course by Revenue</span>
+          <strong>{topCourse && topCourse.revenue?.total > 0 ? topCourse.title : 'No data'}</strong>
+          <p>Based on your allocated share.</p>
         </div>
       </div>
     </div>
