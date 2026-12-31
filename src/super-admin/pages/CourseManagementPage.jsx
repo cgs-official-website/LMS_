@@ -1,8 +1,8 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import DataTable from '../components/DataTable.jsx'
 import { Modal, PageHeader, StatCard, StatusBadge, Toast } from '../components/UI.jsx'
-import { getDemoCourses, updateDemoCourseStatus } from '../data/demoLearningData.js'
+import { apiRequest } from '../../services/api.js'
 
 const columns = [
   { key: 'title', label: 'Course', sortable: true },
@@ -20,6 +20,8 @@ const columns = [
   },
 ]
 
+const ARCHIVABLE = (status) => !['ARCHIVED', 'REJECTED'].includes(status)
+
 export default function CourseManagementPage() {
   const [courses, setCourses] = useState([])
   const [loading, setLoading] = useState(true)
@@ -32,23 +34,28 @@ export default function CourseManagementPage() {
   const [sortDirection, setSortDirection] = useState('desc')
   const [page, setPage] = useState(1)
   const [details, setDetails] = useState(null)
+  const [rejecting, setRejecting] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const pageSize = 5
 
-  function loadCourses() {
+  const loadCourses = useCallback(async () => {
+    setLoading(true)
+    setError('')
     try {
-      setError('')
-      setCourses(getDemoCourses())
+      const data = await apiRequest('/super-admin/courses')
+      setCourses(Array.isArray(data.courses) ? data.courses : [])
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load demo courses')
+      setError(requestError.message || 'Unable to load courses')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     loadCourses()
-  }, [])
+  }, [loadCourses])
 
   const courseRows = useMemo(() => courses.map((course) => ({
     ...course,
@@ -89,21 +96,40 @@ export default function CourseManagementPage() {
     page * pageSize
   )
 
-  function updateReviewStatus(course, status) {
+  function closeDetails() {
+    setDetails(null)
+    setRejecting(false)
+    setRejectReason('')
+  }
+
+  async function updateReviewStatus(course, status, rejectionReason) {
     try {
+      setSaving(true)
       setError('')
 
-      const updatedCourses = updateDemoCourseStatus(
-        course.id,
-        status,
-        status === 'REJECTED' ? 'Rejected by Super Admin' : undefined
-      )
+      const body = { status }
+      if (status === 'REJECTED') {
+        if (!rejectionReason?.trim()) {
+          setError('A rejection reason is required.')
+          return
+        }
+        body.rejectionReason = rejectionReason.trim()
+      }
 
-      setCourses(updatedCourses)
-      setDetails(null)
-      setToast(`Demo course ${status.toLowerCase()} successfully`)
+      const data = await apiRequest(`/super-admin/courses/${course.id}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      })
+
+      setCourses((current) => current.map((item) =>
+        item.id === course.id ? { ...item, ...data.course } : item
+      ))
+      closeDetails()
+      setToast(`Course ${status.toLowerCase().replaceAll('_', ' ')}`)
     } catch (requestError) {
-      setError(requestError.message || 'Unable to update demo course status')
+      setError(requestError.message || 'Unable to update course review status')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -123,15 +149,15 @@ export default function CourseManagementPage() {
       <PageHeader
         eyebrow="PLATFORM COURSE CATALOGUE"
         title="Course Management"
-        description="Review instructor-submitted demo courses, approve publication and monitor the platform catalogue."
-        status={loading ? 'Loading' : 'Demo Data'}
+        description="Review instructor-submitted courses, approve publication and monitor the platform catalogue."
+        status={loading ? 'Loading' : error ? 'Connection Error' : 'Live Data'}
       />
 
       <section className="sa-metrics sa-metrics--preview">
         <StatCard
           label="Total courses"
           value={courses.length}
-          note="Browser demo records"
+          note="Platform catalogue records"
         />
         <StatCard
           label="Published"
@@ -149,7 +175,7 @@ export default function CourseManagementPage() {
         <div className="sa-table-toolbar">
           <div>
             <h2>Platform course catalogue</h2>
-            <p>{filteredCourses.length} courses · Browser demo mode</p>
+            <p>{filteredCourses.length} courses</p>
           </div>
 
           <div className="sa-toolbar-controls">
@@ -210,7 +236,11 @@ export default function CourseManagementPage() {
           <p className="sa-form-error" role="alert">{error}</p>
         )}
 
-        {loading && <p>Loading demo courses...</p>}
+        {loading && <p>Loading courses...</p>}
+
+        {!loading && !courses.length && !error && (
+          <p className="sa-empty-state">No courses have been submitted yet.</p>
+        )}
 
         {!loading && (
           <DataTable
@@ -261,8 +291,8 @@ export default function CourseManagementPage() {
       <Modal
         open={Boolean(details)}
         title={details?.title || 'Course details'}
-        eyebrow="COURSE REVIEW · DEMO"
-        onClose={() => setDetails(null)}
+        eyebrow="COURSE REVIEW"
+        onClose={closeDetails}
         size="wide"
       >
         {details && (
@@ -285,6 +315,15 @@ export default function CourseManagementPage() {
             <div>
               <span>Duration</span>
               <strong>{details.duration}</strong>
+            </div>
+
+            <div>
+              <span>Price</span>
+              <strong>
+                {details.price != null
+                  ? `${details.currency || 'INR'} ${Number(details.price).toLocaleString('en-IN')}`
+                  : 'Not set'}
+              </strong>
             </div>
 
             <div>
@@ -314,21 +353,38 @@ export default function CourseManagementPage() {
               <strong>{details.description || 'No description provided'}</strong>
             </div>
 
+            {rejecting && details.status === 'SUBMITTED' && (
+              <div className="sa-form-field-full">
+                <label className="sa-search-control" htmlFor="course-reject-reason">
+                  <span>Rejection reason</span>
+                  <textarea
+                    id="course-reject-reason"
+                    rows="3"
+                    placeholder="Explain why this course cannot be approved..."
+                    value={rejectReason}
+                    onChange={(event) => setRejectReason(event.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+
             <div className="sa-org-modal-actions">
               <button
                 type="button"
                 className="sa-modal-cancel"
-                onClick={() => setDetails(null)}
+                disabled={saving}
+                onClick={closeDetails}
               >
                 Close
               </button>
 
-              {details.status === 'SUBMITTED' && (
+              {details.status === 'SUBMITTED' && !rejecting && (
                 <>
                   <button
                     type="button"
                     className="sa-modal-cancel"
-                    onClick={() => updateReviewStatus(details, 'REJECTED')}
+                    disabled={saving}
+                    onClick={() => setRejecting(true)}
                   >
                     Reject
                   </button>
@@ -336,6 +392,7 @@ export default function CourseManagementPage() {
                   <button
                     type="button"
                     className="sa-primary-button"
+                    disabled={saving}
                     onClick={() => updateReviewStatus(details, 'APPROVED')}
                   >
                     Approve
@@ -343,20 +400,33 @@ export default function CourseManagementPage() {
                 </>
               )}
 
+              {rejecting && details.status === 'SUBMITTED' && (
+                <button
+                  type="button"
+                  className="sa-primary-button"
+                  disabled={saving || !rejectReason.trim()}
+                  onClick={() => updateReviewStatus(details, 'REJECTED', rejectReason)}
+                >
+                  Confirm rejection
+                </button>
+              )}
+
               {details.status === 'APPROVED' && (
                 <button
                   type="button"
                   className="sa-primary-button"
+                  disabled={saving}
                   onClick={() => updateReviewStatus(details, 'PUBLISHED')}
                 >
                   Publish
                 </button>
               )}
 
-              {!['ARCHIVED', 'REJECTED'].includes(details.status) && (
+              {ARCHIVABLE(details.status) && (
                 <button
                   type="button"
                   className="sa-modal-cancel"
+                  disabled={saving}
                   onClick={() => updateReviewStatus(details, 'ARCHIVED')}
                 >
                   Archive

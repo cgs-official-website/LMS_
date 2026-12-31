@@ -1,0 +1,169 @@
+
+.learner-notifications {
+  padding: 25px;
+  color: #302333;
+}
+
+.notifications-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.notifications-header h2 {
+  color: #493347;
+  margin: 0 0 8px;
+}
+
+.notifications-header p {
+  color: #5F535C;
+  margin: 0;
+}
+
+.unread-count {
+  background: #C9825B;
+  color: #FFFFFF;
+  padding: 9px 15px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.notification-filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.notification-filters button {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  color: #493347;
+  padding: 9px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.notification-filters button.active {
+  background: #493347;
+  color: #F7F1EC;
+}
+
+.notifications-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notification-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.notification-card.unread {
+  border-left: 4px solid #C9825B;
+}
+
+.notification-card.read {
+  opacity: 0.8;
+}
+
+.notification-content {
+  flex: 1;
+}
+
+.notification-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notification-title-row h3 {
+  color: #493347;
+  margin: 0;
+  font-size: 16px;
+}
+
+.notification-content p {
+  color: #5F535C;
+  margin: 10px 0;
+}
+
+.notification-dot {
+  width: 9px;
+  height: 9px;
+  background: #C9825B;
+  border-radius: 50%;
+}
+
+.notification-date {
+  color: #8b7d86;
+  font-size: 12px;
+}
+
+.mark-read-btn {
+  background: #493347;
+  color: #F7F1EC;
+  border: none;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mark-read-btn:hover {
+  background: #60465A;
+}
+
+.notifications-empty {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 45px 20px;
+  text-align: center;
+}
+
+.notifications-empty h3 {
+  color: #493347;
+}
+
+.notifications-empty p {
+  color: #5F535C;
+}
+
+.notifications-loading {
+  padding: 40px;
+  text-align: center;
+}
+
+.notifications-error {
+  background: #fbe8e7;
+  color: #a83232;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 600px) {
+  .learner-notifications {
+    padding: 15px;
+  }
+
+  .notifications-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .notification-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

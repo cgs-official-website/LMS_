@@ -987,6 +987,41 @@ const resendActivation = async (req, res) => {
   }
 };
 
+// Super Admin: AI-assisted analysis of an instructor application (advisory only)
+const analyzeApplication = async (req, res) => {
+  try {
+    const application = await prisma.instructorApplication.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!application) {
+      return res.status(404).json({ message: "Application not found" });
+    }
+
+    const { instructorApplicationAnalysis } = require("../services/aiService");
+    const analysis = await instructorApplicationAnalysis({ application });
+
+    await prisma.auditLog.create({
+      data: {
+        actorId: req.user.userId,
+        action: "INSTRUCTOR_APPLICATION_AI_ANALYZED",
+        resourceType: "InstructorApplication",
+        resourceId: application.id,
+        metadata: { engine: analysis.engine || "unknown", recommendation: analysis.recommendation },
+        ipAddress: req.ip,
+      },
+    });
+
+    return res.json({ analysis });
+  } catch (error) {
+    if (error.code === "AI_NOT_CONFIGURED") {
+      return res.status(503).json({ message: "AI analysis is not available yet." });
+    }
+    console.error("Instructor application AI analysis failed:", error.message);
+    return res.status(502).json({ message: "The AI analysis is temporarily unavailable. Please try again." });
+  }
+};
+
 module.exports = {
   submitApplication,
   listApplications,
@@ -997,4 +1032,5 @@ module.exports = {
   resendActivation,
   getOnboardingFee,
   updateOnboardingFee,
+  analyzeApplication,
 };

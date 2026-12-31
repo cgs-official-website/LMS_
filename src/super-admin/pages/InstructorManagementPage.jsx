@@ -31,6 +31,101 @@ function latestPublishingFee(course) {
   return payment?.status || 'NOT_CONFIGURED'
 }
 
+const RECOMMENDATION_META = {
+  'Strongly Suitable': 'sa-status-badge--successful',
+  'Suitable': 'sa-status-badge--active',
+  'Further Review Required': 'sa-status-badge--pending',
+  'Not Recommended': 'sa-status-badge--failed',
+}
+
+function AiList({ title, items, tone }) {
+  if (!items?.length) return null
+  return (
+    <div className={`sa-ai-block sa-ai-block--${tone}`}>
+      <h4>{title}</h4>
+      <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+    </div>
+  )
+}
+
+function AiAssessmentReport({ analysis }) {
+  if (!analysis) return null
+  const doc = analysis.documentReview || {}
+  return (
+    <div className="sa-ai-report">
+      <div className="sa-ai-report__summary">
+        <div>
+          <span className="sa-ai-report__label">AI recommendation</span>
+          <span className={`sa-status-badge ${RECOMMENDATION_META[analysis.recommendation] || 'sa-status-badge--pending'}`}>{analysis.recommendation || 'Unavailable'}</span>
+        </div>
+        {analysis.score != null && (
+          <div>
+            <span className="sa-ai-report__label">Advisory score</span>
+            <strong className="sa-ai-report__score">{analysis.score}<small>/100</small></strong>
+          </div>
+        )}
+        <div>
+          <span className="sa-ai-report__label">Analysed</span>
+          <strong>{analysis.analysedAt ? new Date(analysis.analysedAt).toLocaleString() : '—'}</strong>
+          {analysis.engine && <small className="sa-ai-report__engine">{analysis.engine === 'openai' ? 'OpenAI' : 'Rule-based engine'}</small>}
+        </div>
+      </div>
+      {analysis.scoreCriteria && <p className="sa-ai-report__note">{analysis.scoreCriteria}</p>}
+
+      {Array.isArray(analysis.categories) && analysis.categories.length > 0 && (
+        <div className="sa-ai-block">
+          <h4>Category evaluation</h4>
+          <div className="sa-table-scroll">
+            <table className="sa-data-table sa-ai-table">
+              <thead><tr><th>Category</th><th>Evaluation</th><th>Notes</th></tr></thead>
+              <tbody>
+                {analysis.categories.map((category, index) => (
+                  <tr key={index}>
+                    <td>{category.name}</td>
+                    <td><StatusBadge value={category.evaluation || '—'} /></td>
+                    <td>{category.notes || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="sa-ai-columns">
+        <AiList title="Strengths" items={analysis.strengths} tone="good" />
+        <AiList title="Weaknesses & concerns" items={analysis.weaknesses} tone="warn" />
+      </div>
+      <div className="sa-ai-columns">
+        <AiList title="Missing information" items={analysis.missingInformation} tone="warn" />
+        <AiList title="Inconsistencies" items={analysis.inconsistencies} tone="warn" />
+      </div>
+
+      {doc.summary && (
+        <div className="sa-ai-block sa-ai-block--doc">
+          <h4>Document review</h4>
+          <p>{doc.summary}</p>
+          {Array.isArray(doc.indicators) && doc.indicators.length > 0 && (
+            <ul>
+              {doc.indicators.map((indicator, index) => (
+                <li key={index}><StatusBadge value={indicator.type || 'note'} /> {indicator.message}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <AiList title="Suggested questions for the applicant" items={analysis.suggestedQuestions} tone="info" />
+
+      {analysis.explanation && <p className="sa-ai-report__explanation">{analysis.explanation}</p>}
+      {analysis.disclaimer && <p className="sa-ai-report__disclaimer">{analysis.disclaimer}</p>}
+      {Array.isArray(analysis.limitations) && analysis.limitations.length > 0 && (
+        <p className="sa-ai-report__note">Limitations: {analysis.limitations.join(' ')}</p>
+      )}
+    </div>
+  )
+}
+
 export default function InstructorManagementPage() {
   const [searchParams] = useSearchParams()
   const [instructors, setInstructors] = useState([])
@@ -49,6 +144,7 @@ export default function InstructorManagementPage() {
   const [rejectReason, setRejectReason] = useState('')
   const [paymentRef, setPaymentRef] = useState('')
   const [paymentProvider, setPaymentProvider] = useState('MANUAL')
+  const [aiResults, setAiResults] = useState({})
 
   async function loadData() {
     try {
@@ -373,6 +469,32 @@ export default function InstructorManagementPage() {
             {selected.createdInstructor && (
               <div><span>Instructor account</span><strong>{selected.createdInstructor.name} — {selected.createdInstructor.isActive ? 'Active' : 'Awaiting activation'}</strong></div>
             )}
+
+            <div className="sa-form-field-full sa-ai-section">
+              <div className="sa-ai-section__head">
+                <div>
+                  <p className="sa-eyebrow">AI APPLICATION ASSESSMENT</p>
+                  <p className="sa-ai-section__hint">Advisory analysis only — it never approves or rejects. The final decision is yours.</p>
+                </div>
+                <button
+                  type="button"
+                  className="sa-secondary-button"
+                  disabled={aiResults[selected.id]?.status === 'loading'}
+                  onClick={() => runAiAnalysis(selected)}
+                >
+                  {aiResults[selected.id]?.status === 'loading'
+                    ? 'Analysing...'
+                    : aiResults[selected.id]?.status === 'done' ? 'Reanalyse' : 'Analyse Application'}
+                </button>
+              </div>
+              {aiResults[selected.id]?.status === 'loading' && <p className="sa-ai-section__hint">Analysing application details…</p>}
+              {aiResults[selected.id]?.status === 'error' && (
+                <p className="sa-form-error" role="alert">{aiResults[selected.id].error}</p>
+              )}
+              {aiResults[selected.id]?.status === 'done' && (
+                <AiAssessmentReport analysis={aiResults[selected.id].analysis} />
+              )}
+            </div>
 
             {selected.status === 'PENDING' && !selected.__rejecting && (
               <div className="sa-org-modal-actions sa-form-field-full">

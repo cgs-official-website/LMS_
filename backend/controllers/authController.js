@@ -3,12 +3,14 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const prisma = require("../prisma");
 const bcrypt = require("bcryptjs");
+
 const {
   sendTriggeredTemplateEmail,
 } = require("../services/emailService");
+
 const { notifySuperAdmins } = require("../services/platformNotifications");
 
-// Register a new user
+// Register a new independent Learner
 const register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -55,7 +57,6 @@ const register = async (req, res) => {
       },
     });
 
-    // Send welcome email without interrupting registration
     await sendTriggeredTemplateEmail({
       trigger: "LEARNER_WELCOME",
       recipientEmail: user.email,
@@ -64,7 +65,6 @@ const register = async (req, res) => {
       },
     });
 
-    // Informational only — learner registration is not an approval workflow.
     await notifySuperAdmins({
       title: "New Learner Registered",
       message: `${user.name} (${user.email}) registered as an individual learner on ${new Date().toLocaleDateString("en-IN")}. User ID: ${user.id}.`,
@@ -83,6 +83,7 @@ const register = async (req, res) => {
   }
 };
 
+// Login
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -148,16 +149,159 @@ const login = async (req, res) => {
   }
 };
 
-// Activate an instructor account created after verified onboarding payment.
-// The instructor sets their own password through a signed, expiring token —
-// no permanent password is ever sent by email.
+// Change learner password
+const changePassword = async (req, res) => {
+  try {
+    const userId = req.user.userId || req.user.id;
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        message: "All password fields are required",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        message: "New password must contain at least 8 characters",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        message: "New password and confirm password do not match",
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
+
+    if (!isCurrentPasswordValid) {
+      return res.status(401).json({
+        message: "Current password is incorrect",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
+    });
+
+    return res.status(200).json({
+      message: "Password changed successfully",
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to change password",
+    });
+  }
+};
+
+// Get learner account details
+const getAccountDetails = async (req, res) => {
+  try {
+    const userId = req.user.userId || req.user.id;
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({ user });
+  } catch (error) {
+    console.error("Get account error:", error);
+    return res.status(500).json({
+      message: "Unable to fetch account details",
+    });
+  }
+};
+
+// Update learner account details
+const updateAccountDetails = async (req, res) => {
+  try {
+    const userId = req.user.userId || req.user.id;
+    const { name, email } = req.body;
+
+    if (!name || !email) {
+      return res.status(400).json({
+        message: "Name and email are required",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (existingUser && existingUser.id !== userId) {
+      return res.status(409).json({
+        message: "Email already registered",
+      });
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        name: name.trim(),
+        email: normalizedEmail,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+    });
+
+    return res.status(200).json({
+      message: "Account details updated successfully",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Update account error:", error);
+    return res.status(500).json({
+      message: "Unable to update account details",
+    });
+  }
+};
+
+// Activate instructor account
 const activateInstructorAccount = async (req, res) => {
   try {
     const { token, password } = req.body || {};
 
     if (typeof token !== "string" || !token.trim()) {
-      return res.status(400).json({ message: "Activation token is required" });
+      return res.status(400).json({
+        message: "Activation token is required",
+      });
     }
+
     if (
       typeof password !== "string" ||
       password.length < 8 ||
@@ -169,6 +313,7 @@ const activateInstructorAccount = async (req, res) => {
     }
 
     let payload;
+
     try {
       payload = jwt.verify(token, process.env.JWT_SECRET);
     } catch {
@@ -183,27 +328,39 @@ const activateInstructorAccount = async (req, res) => {
       !payload.applicationId ||
       !payload.nonce
     ) {
-      return res.status(400).json({ message: "Invalid activation token" });
+      return res.status(400).json({
+        message: "Invalid activation token",
+      });
     }
 
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      include: { roles: { select: { role: true } } },
+      include: {
+        roles: {
+          select: { role: true },
+        },
+      },
     });
 
-    const hasInstructorRole = user?.roles?.some((r) => r.role === "INSTRUCTOR");
+    const hasInstructorRole = user?.roles?.some(
+      (r) => r.role === "INSTRUCTOR"
+    );
+
     if (!user || user.isActive || !hasInstructorRole) {
       return res.status(400).json({
         message: "This account cannot be activated with this link",
       });
     }
 
-    // The token is only valid while its application remains payment-verified
-    // and still points at this instructor account.
     const application = await prisma.instructorApplication.findUnique({
       where: { id: payload.applicationId },
-      select: { id: true, status: true, createdInstructorId: true },
+      select: {
+        id: true,
+        status: true,
+        createdInstructorId: true,
+      },
     });
+
     if (
       !application ||
       application.status !== "PAYMENT_VERIFIED" ||
@@ -214,8 +371,6 @@ const activateInstructorAccount = async (req, res) => {
       });
     }
 
-    // Only the nonce from the most recently issued activation link is
-    // accepted, so resending an email invalidates older links.
     const latestLink = await prisma.auditLog.findFirst({
       where: {
         action: "INSTRUCTOR_ACTIVATION_LINK_ISSUED",
@@ -225,14 +380,14 @@ const activateInstructorAccount = async (req, res) => {
       orderBy: { createdAt: "desc" },
       select: { after: true },
     });
+
     if (latestLink?.after?.nonce !== payload.nonce) {
       return res.status(400).json({
-        message: "This activation link has been superseded. Use the newest link from your email.",
+        message:
+          "This activation link has been superseded. Use the newest link from your email.",
       });
     }
 
-    // Single-use: once activated, no link — old or new — can activate again,
-    // including after an administrator deactivates the account.
     const priorActivation = await prisma.auditLog.findFirst({
       where: {
         action: "INSTRUCTOR_ACCOUNT_ACTIVATED",
@@ -241,6 +396,7 @@ const activateInstructorAccount = async (req, res) => {
       },
       select: { id: true },
     });
+
     if (priorActivation) {
       return res.status(400).json({
         message: "This account has already been activated",
@@ -252,20 +408,22 @@ const activateInstructorAccount = async (req, res) => {
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
-        data: { password: hashedPassword, isActive: true },
+        data: {
+          password: hashedPassword,
+          isActive: true,
+        },
       });
-      if (payload.applicationId) {
-        await tx.auditLog.create({
-          data: {
-            actorId: user.id,
-            action: "INSTRUCTOR_ACCOUNT_ACTIVATED",
-            resourceType: "InstructorApplication",
-            resourceId: payload.applicationId,
-            after: { userId: user.id },
-            ipAddress: req.ip,
-          },
-        });
-      }
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "INSTRUCTOR_ACCOUNT_ACTIVATED",
+          resourceType: "InstructorApplication",
+          resourceId: payload.applicationId,
+          after: { userId: user.id },
+          ipAddress: req.ip,
+        },
+      });
     });
 
     await sendTriggeredTemplateEmail({
@@ -280,21 +438,23 @@ const activateInstructorAccount = async (req, res) => {
     });
   } catch (error) {
     console.error("Instructor activation error:", error);
-    return res.status(500).json({ message: "Account activation failed" });
+    return res.status(500).json({
+      message: "Account activation failed",
+    });
   }
 };
 
-// Public: organisation admin activates their account using the signed link
-// sent after verified subscription payment. Mirrors the instructor activation
-// flow: single-use, nonce-checked, and only valid while the application is
-// ACTIVATED and still points at this user.
+// Activate Organisation Admin account
 const activateOrganisationAdmin = async (req, res) => {
   try {
     const { token, password } = req.body || {};
 
     if (typeof token !== "string" || !token.trim()) {
-      return res.status(400).json({ message: "Activation token is required" });
+      return res.status(400).json({
+        message: "Activation token is required",
+      });
     }
+
     if (
       typeof password !== "string" ||
       password.length < 8 ||
@@ -306,6 +466,7 @@ const activateOrganisationAdmin = async (req, res) => {
     }
 
     let payload;
+
     try {
       payload = jwt.verify(token, process.env.JWT_SECRET);
     } catch {
@@ -320,15 +481,24 @@ const activateOrganisationAdmin = async (req, res) => {
       !payload.applicationId ||
       !payload.nonce
     ) {
-      return res.status(400).json({ message: "Invalid activation token" });
+      return res.status(400).json({
+        message: "Invalid activation token",
+      });
     }
 
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      include: { roles: { select: { role: true } } },
+      include: {
+        roles: {
+          select: { role: true },
+        },
+      },
     });
 
-    const hasAdminRole = user?.roles?.some((r) => r.role === "ORGANISATION_ADMIN");
+    const hasAdminRole = user?.roles?.some(
+      (r) => r.role === "ORGANISATION_ADMIN"
+    );
+
     if (!user || user.isActive || !hasAdminRole) {
       return res.status(400).json({
         message: "This account cannot be activated with this link",
@@ -337,8 +507,13 @@ const activateOrganisationAdmin = async (req, res) => {
 
     const application = await prisma.organisationApplication.findUnique({
       where: { id: payload.applicationId },
-      select: { id: true, status: true, adminUserId: true },
+      select: {
+        id: true,
+        status: true,
+        adminUserId: true,
+      },
     });
+
     if (
       !application ||
       application.status !== "ACTIVATED" ||
@@ -358,9 +533,11 @@ const activateOrganisationAdmin = async (req, res) => {
       orderBy: { createdAt: "desc" },
       select: { after: true },
     });
+
     if (latestLink?.after?.nonce !== payload.nonce) {
       return res.status(400).json({
-        message: "This activation link has been superseded. Use the newest link from your email.",
+        message:
+          "This activation link has been superseded. Use the newest link from your email.",
       });
     }
 
@@ -372,6 +549,7 @@ const activateOrganisationAdmin = async (req, res) => {
       },
       select: { id: true },
     });
+
     if (priorActivation) {
       return res.status(400).json({
         message: "This account has already been activated",
@@ -383,8 +561,12 @@ const activateOrganisationAdmin = async (req, res) => {
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
-        data: { password: hashedPassword, isActive: true },
+        data: {
+          password: hashedPassword,
+          isActive: true,
+        },
       });
+
       await tx.auditLog.create({
         data: {
           actorId: user.id,
@@ -409,37 +591,54 @@ const activateOrganisationAdmin = async (req, res) => {
     });
   } catch (error) {
     console.error("Organisation admin activation error:", error);
-    return res.status(500).json({ message: "Account activation failed" });
+    return res.status(500).json({
+      message: "Account activation failed",
+    });
   }
 };
 
-// Public: request a password reset link. The response is identical whether or
-// not the email belongs to an account, so the endpoint cannot be used to
-// enumerate users. The signed token is single-use and superseded by any newer
-// reset request (same nonce pattern as the activation links).
+// Forgot password
 const forgotPassword = async (req, res) => {
   const genericResponse = {
-    message: "If an account exists for that email, a password reset link has been sent.",
+    message:
+      "If an account exists for that email, a password reset link has been sent.",
   };
+
   try {
     const { email } = req.body || {};
+
     if (typeof email !== "string" || !email.trim()) {
-      return res.status(400).json({ message: "Email is required" });
+      return res.status(400).json({
+        message: "Email is required",
+      });
     }
 
     const user = await prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
-      select: { id: true, name: true, email: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isActive: true,
+      },
     });
 
     if (user?.isActive) {
       const nonce = crypto.randomBytes(32).toString("hex");
+
       const token = jwt.sign(
-        { purpose: "password_reset", userId: user.id, nonce },
+        {
+          purpose: "password_reset",
+          userId: user.id,
+          nonce,
+        },
         process.env.JWT_SECRET,
         { expiresIn: "1h" }
       );
-      const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+
+      const frontendUrl = (
+        process.env.FRONTEND_URL || "http://localhost:5173"
+      ).replace(/\/$/, "");
 
       await prisma.auditLog.create({
         data: {
@@ -465,18 +664,24 @@ const forgotPassword = async (req, res) => {
     return res.json(genericResponse);
   } catch (error) {
     console.error("Password reset request error:", error);
-    return res.status(500).json({ message: "Could not process the reset request" });
+
+    return res.status(500).json({
+      message: "Could not process the reset request",
+    });
   }
 };
 
-// Public: complete a password reset using the signed, single-use token.
+// Reset password
 const resetPassword = async (req, res) => {
   try {
     const { token, password } = req.body || {};
 
     if (typeof token !== "string" || !token.trim()) {
-      return res.status(400).json({ message: "Reset token is required" });
+      return res.status(400).json({
+        message: "Reset token is required",
+      });
     }
+
     if (
       typeof password !== "string" ||
       password.length < 8 ||
@@ -488,6 +693,7 @@ const resetPassword = async (req, res) => {
     }
 
     let payload;
+
     try {
       payload = jwt.verify(token, process.env.JWT_SECRET);
     } catch {
@@ -496,16 +702,30 @@ const resetPassword = async (req, res) => {
       });
     }
 
-    if (payload.purpose !== "password_reset" || !payload.userId || !payload.nonce) {
-      return res.status(400).json({ message: "Invalid reset token" });
+    if (
+      payload.purpose !== "password_reset" ||
+      !payload.userId ||
+      !payload.nonce
+    ) {
+      return res.status(400).json({
+        message: "Invalid reset token",
+      });
     }
 
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, name: true, email: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isActive: true,
+      },
     });
+
     if (!user || !user.isActive) {
-      return res.status(400).json({ message: "This account cannot be reset with this link" });
+      return res.status(400).json({
+        message: "This account cannot be reset with this link",
+      });
     }
 
     const latestLink = await prisma.auditLog.findFirst({
@@ -515,8 +735,12 @@ const resetPassword = async (req, res) => {
         resourceId: user.id,
       },
       orderBy: { createdAt: "desc" },
-      select: { createdAt: true, after: true },
+      select: {
+        createdAt: true,
+        after: true,
+      },
     });
+
     if (latestLink?.after?.nonce !== payload.nonce) {
       return res.status(400).json({
         message: "This reset link has been superseded. Request a new one.",
@@ -532,6 +756,7 @@ const resetPassword = async (req, res) => {
       },
       select: { id: true },
     });
+
     if (completedReset) {
       return res.status(400).json({
         message: "This reset link has already been used. Request a new one.",
@@ -539,8 +764,13 @@ const resetPassword = async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
+
     await prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { password: hashedPassword } });
+      await tx.user.update({
+        where: { id: user.id },
+        data: { password: hashedPassword },
+      });
+
       await tx.auditLog.create({
         data: {
           actorId: user.id,
@@ -559,16 +789,24 @@ const resetPassword = async (req, res) => {
       variables: { name: user.name },
     });
 
-    return res.json({ message: "Password updated. You can now sign in." });
+    return res.json({
+      message: "Password updated. You can now sign in.",
+    });
   } catch (error) {
     console.error("Password reset error:", error);
-    return res.status(500).json({ message: "Password reset failed" });
+
+    return res.status(500).json({
+      message: "Password reset failed",
+    });
   }
 };
 
 module.exports = {
   register,
   login,
+  changePassword,
+  getAccountDetails,
+  updateAccountDetails,
   activateInstructorAccount,
   activateOrganisationAdmin,
   forgotPassword,

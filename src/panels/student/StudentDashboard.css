@@ -1,0 +1,262 @@
+
+.student-dashboard {
+  min-height: 100vh;
+  padding: 30px;
+  background: #F7F1EC;
+  color: #302333;
+}
+
+.student-welcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 30px;
+  background: #493347;
+  color: #FFFFFF;
+  border-radius: 16px;
+  margin-bottom: 25px;
+}
+
+.welcome-label {
+  color: #D9C8BD;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.student-welcome h1 {
+  margin: 10px 0;
+  font-size: 28px;
+}
+
+.student-welcome p {
+  color: #F0E6EB;
+}
+
+.welcome-icon {
+  font-size: 55px;
+}
+
+.student-info {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.student-info div {
+  background: #FFFFFF;
+  padding: 20px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.student-info span {
+  color: #5F535C;
+  font-size: 13px;
+}
+
+.student-info strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.student-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.student-stat-card {
+  background: #FFFFFF;
+  padding: 22px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 3px 12px rgba(73, 51, 71, 0.05);
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  background: #F7F1EC;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 23px;
+  flex-shrink: 0;
+}
+
+.student-stat-card p {
+  color: #5F535C;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.student-stat-card h2 {
+  margin: 0;
+  font-size: 25px;
+  color: #493347;
+}
+
+.student-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.student-panel-card {
+  background: #FFFFFF;
+  padding: 24px;
+  border-radius: 14px;
+  min-width: 0;
+  box-shadow: 0 3px 12px rgba(73, 51, 71, 0.04);
+}
+
+.panel-heading {
+  margin-bottom: 22px;
+}
+
+.panel-heading h3 {
+  margin: 0 0 7px;
+  font-size: 17px;
+  color: #493347;
+}
+
+.panel-heading span {
+  font-size: 13px;
+  color: #5F535C;
+}
+
+.attendance-content {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.attendance-circle {
+  width: 105px;
+  height: 105px;
+  flex-shrink: 0;
+  border: 8px solid #D9C8BD;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #493347;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.attendance-content h4 {
+  margin: 0 0 8px;
+}
+
+.attendance-content p,
+.progress-content p {
+  color: #5F535C;
+  font-size: 13px;
+}
+
+.progress-content h2 {
+  color: #493347;
+  font-size: 32px;
+}
+
+.progress-track {
+  height: 10px;
+  background: #D9C8BD;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #C9825B;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.dashboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.dashboard-list-item {
+  padding: 12px;
+  background: #F7F1EC;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dashboard-list-item strong {
+  font-size: 14px;
+}
+
+.dashboard-list-item span,
+.dashboard-list-item small {
+  color: #5F535C;
+  font-size: 12px;
+}
+
+.empty-state {
+  color: #5F535C;
+  font-size: 14px;
+  padding: 15px 0;
+}
+
+.dashboard-error {
+  background: #FCE8E6;
+  color: #9B2929;
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.dashboard-message {
+  padding: 40px;
+  text-align: center;
+}
+
+@media (max-width: 1000px) {
+  .student-info,
+  .student-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .student-dashboard {
+    padding: 16px;
+  }
+
+  .student-welcome {
+    padding: 22px;
+  }
+
+  .student-welcome h1 {
+    font-size: 21px;
+  }
+
+  .welcome-icon {
+    font-size: 35px;
+  }
+
+  .student-info,
+  .student-stats,
+  .student-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .attendance-content {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

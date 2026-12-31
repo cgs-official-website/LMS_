@@ -1,31 +1,62 @@
 
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
-function ProtectedRoute({ allowedRoles }) {
-  const token = localStorage.getItem('nexora_token')
-  const storedUser = localStorage.getItem('nexora_user')
+function ProtectedRoute({ allowedRoles = [] }) {
+  const location = useLocation()
 
-  if (!token || !storedUser) {
-    return <Navigate to="/login" replace />
+  // Support both Student/Learner and Teacher/Instructor storage keys
+  const token =
+    localStorage.getItem('nexoraToken') ||
+    localStorage.getItem('nexora_token')
+
+  const savedUser =
+    localStorage.getItem('nexoraUser') ||
+    localStorage.getItem('nexora_user')
+
+  if (!token || !savedUser) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location }}
+      />
+    )
   }
 
   let user
 
   try {
-    user = JSON.parse(storedUser)
+    user = JSON.parse(savedUser)
   } catch {
+    localStorage.removeItem('nexoraToken')
+    localStorage.removeItem('nexoraUser')
     localStorage.removeItem('nexora_token')
     localStorage.removeItem('nexora_user')
+
     return <Navigate to="/login" replace />
   }
 
-  const userRoles = Array.isArray(user.roles) ? user.roles : []
+  const userRoles = Array.isArray(user?.roles)
+    ? user.roles
+    : []
 
-  const hasPermission = allowedRoles.some((role) =>
+  const hasAccess = allowedRoles.some((role) =>
     userRoles.includes(role)
   )
 
-  if (!hasPermission) {
+  if (!hasAccess) {
+    if (userRoles.includes('LEARNER')) {
+      return <Navigate to="/learner/dashboard" replace />
+    }
+
+    if (userRoles.includes('STUDENT')) {
+      return <Navigate to="/student/dashboard" replace />
+    }
+
+    if (userRoles.includes('TEACHER')) {
+      return <Navigate to="/teacher-dashboard" replace />
+    }
+
     return <Navigate to="/" replace />
   }
 

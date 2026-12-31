@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
-import { apiRequest } from '../services/api.js'
+import api from '../services/api.js'
 
 function AuthPage({ mode }) {
   const isRegister = mode === 'register'
@@ -30,46 +30,60 @@ function AuthPage({ mode }) {
     }
 
     try {
-      const endpoint = isRegister ? '/auth/register' : '/auth/login'
+      const endpoint = isRegister
+        ? '/auth/register'
+        : '/auth/login'
 
-      const data = await apiRequest(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      })
+      const response = await api.post(endpoint, payload)
 
       if (isRegister) {
-        setSuccess('Account created successfully. Please log in.')
+        setSuccess(
+          'Registration successful! Please log in using your account.'
+        )
         return
       }
 
-      const user = data.user
+      const { token, user } = response.data || {}
 
-      const roles = Array.isArray(user?.roles)
-        ? user.roles
-        : user?.role
-          ? [user.role]
-          : []
+      if (!token || !user) {
+        throw new Error('Invalid login response from server.')
+      }
 
-      localStorage.setItem('nexora_token', data.token)
+      // Support both Student/Learner and Teacher/Instructor storage keys.
+      localStorage.setItem('nexoraToken', token)
+      localStorage.setItem('nexoraUser', JSON.stringify(user))
+      localStorage.setItem('nexora_token', token)
       localStorage.setItem('nexora_user', JSON.stringify(user))
 
       window.dispatchEvent(new Event('nexora-auth-change'))
 
+      const roles = Array.isArray(user.roles)
+        ? user.roles
+        : user.role
+          ? [user.role]
+          : []
+
       if (roles.includes('SUPER_ADMIN')) {
         navigate('/super-admin', { replace: true })
+      } else if (roles.includes('ORGANISATION_ADMIN')) {
+        navigate('/organisation-admin', { replace: true })
+      } else if (roles.includes('STUDENT')) {
+        navigate('/student/dashboard', { replace: true })
+      } else if (roles.includes('LEARNER')) {
+        navigate('/learner/dashboard', { replace: true })
       } else if (roles.includes('TEACHER')) {
         navigate('/teacher-dashboard', { replace: true })
       } else if (roles.includes('INSTRUCTOR')) {
         navigate('/instructor-preview', { replace: true })
-      } else if (roles.includes('ORGANISATION_ADMIN')) {
-        navigate('/organisation-admin', { replace: true })
-      } else if (roles.includes('LEARNER')) {
-        navigate('/learner', { replace: true })
       } else {
         navigate('/', { replace: true })
       }
     } catch (err) {
-      setError(err.message || 'Authentication failed')
+      setError(
+        err.response?.data?.message ||
+        err.message ||
+        'Something went wrong.'
+      )
     } finally {
       setLoading(false)
     }
@@ -80,13 +94,18 @@ function AuthPage({ mode }) {
       <section className="auth-aside">
         <div className="auth-aside__message">
           <span className="eyebrow">Your next chapter starts here</span>
+
           <h1>
-            Make space<br />for <em>what’s next.</em>
+            Make space
+            <br />
+            for <em>what’s next.</em>
           </h1>
+
           <p>
             Keep your learning goals, progress, and next steps in one
             thoughtful place.
           </p>
+
           <span className="auth-aside__art">
             <Icon name="spark" size={32} />
             <Icon name="book" size={54} />
@@ -94,7 +113,8 @@ function AuthPage({ mode }) {
         </div>
 
         <Link to="/" className="auth-aside__back">
-          <Icon name="arrow" size={16} /> Back to NEXORA
+          <Icon name="arrow" size={16} />
+          Back to NEXORA
         </Link>
       </section>
 
@@ -104,7 +124,9 @@ function AuthPage({ mode }) {
             {isRegister ? 'A little room to grow' : 'Good to see you again'}
           </span>
 
-          <h2>{isRegister ? 'Create your account' : 'Welcome back'}</h2>
+          <h2>
+            {isRegister ? 'Create your account' : 'Welcome back'}
+          </h2>
 
           <p className="auth-panel__intro">
             {isRegister
@@ -142,7 +164,9 @@ function AuthPage({ mode }) {
               id="auth-password"
               name="password"
               type="password"
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              autoComplete={
+                isRegister ? 'new-password' : 'current-password'
+              }
               placeholder="At least 8 characters"
               minLength="8"
               required
@@ -154,7 +178,12 @@ function AuthPage({ mode }) {
               </Link>
             )}
 
-            {error && <p role="alert">{error}</p>}
+            {error && (
+              <p role="alert" style={{ color: '#B42318' }}>
+                {error}
+              </p>
+            )}
+
             {success && <p role="status">{success}</p>}
 
             <button
@@ -172,10 +201,16 @@ function AuthPage({ mode }) {
           </form>
 
           <p className="auth-switch">
-            {isRegister ? 'Already have an account?' : 'New to NEXORA?'}{' '}
+            {isRegister
+              ? 'Already have an account?'
+              : 'New to NEXORA?'}{' '}
             <Link to={isRegister ? '/login' : '/register'}>
               {isRegister ? 'Log in' : 'Create an account'}
             </Link>
+          </p>
+
+          <p className="auth-preview-note">
+            Secure authentication powered by NEXORA.
           </p>
         </div>
       </section>

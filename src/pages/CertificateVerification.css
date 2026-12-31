@@ -1,0 +1,122 @@
+
+.certificate-verification-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+  background: #F7F1EC;
+}
+
+.verification-card {
+  width: 100%;
+  max-width: 620px;
+  padding: 40px;
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(73, 51, 71, 0.10);
+}
+
+.verification-label {
+  display: inline-block;
+  margin-bottom: 15px;
+  color: #C9825B;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.verification-card h1 {
+  margin-bottom: 12px;
+  color: #493347;
+  font-size: 28px;
+}
+
+.verification-card > p {
+  margin-bottom: 28px;
+  color: #5F535C;
+  line-height: 1.6;
+}
+
+.verification-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.verification-card label {
+  color: #302333;
+  font-weight: 600;
+}
+
+.verification-card input {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid #D9C8BD;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+}
+
+.verification-card input:focus {
+  border-color: #493347;
+}
+
+.verification-card button {
+  padding: 14px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 8px;
+  background: #493347;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.verification-card button:hover {
+  background: #60465A;
+}
+
+.verification-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.verification-error {
+  margin-top: 22px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #FCE8E6;
+  color: #B42318;
+}
+
+.verification-success {
+  margin-top: 25px;
+  padding: 22px;
+  border: 1px solid #D9C8BD;
+  border-radius: 10px;
+  background: #F7F1EC;
+}
+
+.verification-success h2 {
+  margin-bottom: 18px;
+  color: #493347;
+}
+
+.verification-success p {
+  margin: 12px 0;
+  color: #5F535C;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .verification-card {
+    padding: 25px 20px;
+  }
+
+  .verification-card h1 {
+    font-size: 23px;
+  }
+}

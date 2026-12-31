@@ -1,0 +1,260 @@
+
+.learner-assignments {
+  padding: 28px;
+  color: #302333;
+}
+
+.assignments-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+  gap: 15px;
+}
+
+.assignments-header h2 {
+  color: #493347;
+  margin: 0 0 8px;
+}
+
+.assignments-header p {
+  color: #5F535C;
+  margin: 0;
+}
+
+.assignment-count {
+  background: #D9C8BD;
+  color: #493347;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.assignment-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.assignment-card {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.assignment-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.assignment-course {
+  color: #C9825B;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.assignment-status {
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.assignment-status.pending {
+  background: #F8E9D8;
+  color: #9A642D;
+}
+
+.assignment-status.submitted {
+  background: #E4F2E8;
+  color: #387A55;
+}
+
+.assignment-card h3 {
+  color: #493347;
+  margin: 0 0 10px;
+}
+
+.assignment-card > p {
+  color: #5F535C;
+  line-height: 1.6;
+  min-height: 48px;
+}
+
+.assignment-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0;
+  color: #5F535C;
+  font-size: 13px;
+}
+
+.submission-details {
+  background: #F7F1EC;
+  padding: 13px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  font-size: 13px;
+}
+
+.submission-details strong {
+  color: #493347;
+}
+
+.submission-details p {
+  margin: 8px 0 0;
+  color: #5F535C;
+}
+
+.assignment-open-btn,
+.assignment-submit-btn {
+  background: #493347;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 18px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.assignment-open-btn:hover,
+.assignment-submit-btn:hover {
+  background: #60465A;
+}
+
+.assignments-empty {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 55px 20px;
+  text-align: center;
+}
+
+.assignments-empty h3 {
+  color: #493347;
+}
+
+.assignments-empty p {
+  color: #5F535C;
+}
+
+.assignments-loading {
+  padding: 40px;
+  text-align: center;
+}
+
+.assignment-error {
+  background: #FCECEC;
+  color: #A33A3A;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.assignment-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(48, 35, 51, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.assignment-modal {
+  position: relative;
+  background: #FFFFFF;
+  width: 100%;
+  max-width: 650px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 30px;
+  border-radius: 14px;
+}
+
+.assignment-modal h2 {
+  color: #493347;
+  margin-top: 0;
+}
+
+.assignment-modal > p {
+  color: #5F535C;
+  line-height: 1.6;
+}
+
+.assignment-close-btn {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: transparent;
+  border: none;
+  font-size: 28px;
+  color: #493347;
+  cursor: pointer;
+}
+
+.assignment-due {
+  color: #C9825B;
+  font-weight: 600;
+  margin: 18px 0;
+}
+
+.assignment-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.assignment-modal label {
+  color: #493347;
+  font-weight: 600;
+}
+
+.assignment-modal textarea,
+.assignment-modal input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #D9C8BD;
+  border-radius: 8px;
+  font: inherit;
+  color: #302333;
+}
+
+.assignment-modal textarea:focus,
+.assignment-modal input:focus {
+  outline: 2px solid #C9825B;
+  border-color: transparent;
+}
+
+.assignment-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.assignment-form-message {
+  color: #493347;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .learner-assignments {
+    padding: 15px;
+  }
+
+  .assignments-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .assignment-modal {
+    padding: 24px 18px;
+  }
+}

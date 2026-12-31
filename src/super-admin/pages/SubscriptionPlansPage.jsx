@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EmptyState, Modal, PageHeader, StatusBadge, Toast } from '../components/UI.jsx'
 import { apiRequest } from '../../services/api.js'
-import { PANEL_OPTIONS } from '../data/subscriptions.js'
 import { getCapacityTier } from '../data/subscriptionCapacity.js'
 
 function createPlanForm() {
@@ -14,7 +13,6 @@ function createPlanForm() {
     storageLimitGb: '',
     ai: 'Not included',
     features: '',
-    panels: ['student'],
     status: 'Active',
   }
 }
@@ -31,7 +29,6 @@ function mapPlan(plan) {
     courseNames: planCourses.map((item) => item.course?.title).filter(Boolean),
     legacyCourseCount: planCourses.length,
     capacityTier,
-    panels: Array.isArray(plan.includedPanels) ? plan.includedPanels : [],
     features: Array.isArray(plan.features) ? plan.features : [],
     ai: aiFeatures.length ? aiFeatures.join(', ') : 'Not included',
     status: plan.status === 'ACTIVE' ? 'Active' : 'Inactive',
@@ -82,7 +79,6 @@ export default function SubscriptionPlansPage() {
       ...plan,
       description: plan.description || '',
       features: Array.isArray(plan.features) ? plan.features.join('\n') : '',
-      panels: Array.isArray(plan.panels) ? [...plan.panels] : [],
       maxSeats: plan.maxSeats === null ? '' : plan.maxSeats,
       storageLimitGb: plan.storageLimitGb ?? '',
     })
@@ -117,11 +113,6 @@ export default function SubscriptionPlansPage() {
       setFormError('Enter a storage allowance of at least 1 GB.')
       return
     }
-    if (!form.panels.length) {
-      setFormError('Select at least one panel entitlement for this organisation plan.')
-      return
-    }
-
     const payload = {
       name: form.name.trim(),
       description: form.description.trim(),
@@ -132,7 +123,9 @@ export default function SubscriptionPlansPage() {
       maxSeats,
       storageLimitGb,
       features,
-      includedPanels: [...form.panels],
+      // Panel access is configured per organisation, not per plan. Preserve any
+      // legacy stored value unchanged so existing plan records are not altered.
+      includedPanels: editing?.includedPanels || [],
       aiFeatures: form.ai === 'Not included' ? [] : [form.ai],
       aiEnabled: form.ai !== 'Not included',
       status: form.status === 'Active' ? 'ACTIVE' : 'INACTIVE',
@@ -164,16 +157,6 @@ export default function SubscriptionPlansPage() {
 
   function updateField(event) {
     const { name, value, type, checked } = event.target
-    if (type === 'checkbox' && name === 'panels') {
-      setFormError('')
-      setForm((previous) => {
-        const selected = new Set(previous[name] || [])
-        if (checked) selected.add(value)
-        else selected.delete(value)
-        return { ...previous, [name]: [...selected] }
-      })
-      return
-    }
     setFormError('')
     setForm((previous) => ({
       ...previous,
@@ -226,10 +209,6 @@ export default function SubscriptionPlansPage() {
                 <span>AI availability</span>
                 <strong>{plan.ai}</strong>
               </div>
-              <div className="sa-plan-entitlements">
-                <span>Included panels</span>
-                <strong>{PANEL_OPTIONS.filter((panel) => plan.panels?.includes(panel.key)).map((panel) => panel.label).join(', ') || 'None'}</strong>
-              </div>
               <ul className="sa-plan-features">
                 {(plan.features || []).map((feature) => <li key={feature}>{feature}</li>)}
               </ul>
@@ -275,20 +254,7 @@ export default function SubscriptionPlansPage() {
             </p>
           )}
 
-          <fieldset className="sa-panel-fieldset sa-form-field-full">
-            <legend>Features and panel access</legend>
-            <p>Choose the panels enabled by this organisation plan.</p>
-            <div className="sa-panel-options">
-              {PANEL_OPTIONS.map((panel) => (
-                <label key={panel.key}>
-                  <input type="checkbox" name="panels" value={panel.key} checked={form.panels?.includes(panel.key) || false} onChange={updateField} />
-                  {panel.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <p className="sa-plan-form-note sa-form-field-full">Categories are derived from capacity: Basic up to 199; Standard 200-499; Professional 500-1,499; Premium 1,500+. Every Premium plan has a finite capacity.</p>
+          <p className="sa-plan-form-note sa-form-field-full">Panel access is configured per organisation in Organisation Management and is not determined by the plan. Categories are derived from capacity: Basic up to 199; Standard 200-499; Professional 500-1,499; Premium 1,500+. Every Premium plan has a finite capacity.</p>
           <div className="sa-org-modal-actions">
             <button type="button" className="sa-modal-cancel" onClick={() => setFormOpen(false)}>Cancel</button>
             <button type="submit" className="sa-primary-button" disabled={saving}>{saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Plan'}</button>
@@ -308,7 +274,6 @@ export default function SubscriptionPlansPage() {
             <div className="sa-form-field-full"><span>Description</span><strong>{details.description || 'No description configured.'}</strong></div>
             <div><span>AI Availability</span><strong>{details.ai}</strong></div>
             {details.legacyCourseCount > 0 && <div><span>Legacy course links</span><strong>{details.legacyCourseCount} retained for existing access</strong></div>}
-            <div><span>Panel Access</span><strong>{PANEL_OPTIONS.filter((panel) => details.panels?.includes(panel.key)).map((panel) => panel.label).join(', ') || 'None'}</strong></div>
             <div className="sa-form-field-full"><span>Features</span><ul>{(details.features || []).map((feature) => <li key={feature}>{feature}</li>)}</ul></div>
             <p className="sa-plan-access-note sa-form-field-full">Storage allowance is saved as plan metadata. Actual storage usage is not currently measured or enforced.</p>
             <div className="sa-org-modal-actions">

@@ -117,9 +117,9 @@ export function getPlanExpiryDate(startDate, period) {
   return expiry.toISOString().slice(0, 10)
 }
 
-export function panelsSuggestedForOrganisation(type, planPanels) {
-  const defaults = type === 'CORPORATE'
-    ? ['learner', 'instructor']
-    : ['student', 'learner', 'teacher', 'instructor']
-  return defaults.filter((panel) => planPanels.includes(panel))
+// Panel availability is independent of subscription plans: every organisation
+// can be configured with any applicable panel. The Organisation Admin panel is
+// always enabled (enforced again by the backend).
+export function panelsSuggestedForOrganisation() {
+  return PANEL_OPTIONS.map((panel) => panel.key)
 }

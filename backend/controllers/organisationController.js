@@ -10,6 +10,20 @@ const validTypes = [
 
 const validStatuses = ["PENDING", "ACTIVE", "INACTIVE", "SUSPENDED"];
 
+// Panels an organisation can be configured to offer. Independent of
+// subscription plans — plans only control usage entitlements. The
+// Organisation Admin panel is always enabled and cannot be removed.
+const ORGANISATION_PANEL_KEYS = ["student", "learner", "teacher", "instructor", "organisation_admin"];
+const ALWAYS_ENABLED_PANEL = "organisation_admin";
+
+const normalizeEnabledPanels = (value) => {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((panel) => typeof panel !== "string" || !ORGANISATION_PANEL_KEYS.includes(panel))) {
+    return null;
+  }
+  return [...new Set([...value, ALWAYS_ENABLED_PANEL])];
+};
+
 const createAuditLog = (transaction, req, action, resourceType, resourceId, after, organisationId) =>
   transaction.auditLog.create({
     data: {
@@ -106,6 +120,11 @@ const createOrganisation = async (req, res) => {
     return res.status(400).json({ message: "Optional organisation contact fields must be strings" });
   }
 
+  const enabledPanels = normalizeEnabledPanels(req.body?.enabledPanels);
+  if (enabledPanels === null) {
+    return res.status(400).json({ message: "enabledPanels must be an array of supported panel keys" });
+  }
+
   let subscriptionDates = null;
   let seatsAllocated = null;
   if (subscriptionInput !== undefined) {
@@ -153,6 +172,7 @@ const createOrganisation = async (req, res) => {
           phone: phone?.trim() || null,
           registrationNumber: registrationNumber?.trim() || null,
           address: address?.trim() || null,
+          ...(enabledPanels ? { enabledPanels } : {}),
         },
       });
 
@@ -223,6 +243,11 @@ const updateOrganisation = async (req, res) => {
       return res.status(400).json({ message: "Optional organisation contact fields must be strings" });
     }
 
+    const enabledPanels = normalizeEnabledPanels(req.body?.enabledPanels);
+    if (enabledPanels === null) {
+      return res.status(400).json({ message: "enabledPanels must be an array of supported panel keys" });
+    }
+
     const organisation = await prisma.$transaction(async (transaction) => {
       const before = await transaction.organisation.findUnique({ where: { id: req.params.id } });
       if (!before) {
@@ -239,6 +264,7 @@ const updateOrganisation = async (req, res) => {
           phone: phone?.trim() || null,
           registrationNumber: registrationNumber?.trim() || null,
           address: address?.trim() || null,
+          ...(enabledPanels ? { enabledPanels } : {}),
         },
       });
       await transaction.auditLog.create({
@@ -248,8 +274,8 @@ const updateOrganisation = async (req, res) => {
           action: "ORGANISATION_UPDATED",
           resourceType: "Organisation",
           resourceId: updated.id,
-          before: { name: before.name, email: before.email, status: before.status },
-          after: { name: updated.name, email: updated.email, status: updated.status },
+          before: { name: before.name, email: before.email, status: before.status, enabledPanels: before.enabledPanels },
+          after: { name: updated.name, email: updated.email, status: updated.status, enabledPanels: updated.enabledPanels },
           ipAddress: req.ip,
         },
       });

@@ -1,0 +1,97 @@
+
+.purchase-history {
+  padding: 28px;
+  color: #302333;
+}
+
+.purchase-history h2 {
+  color: #493347;
+  margin-bottom: 8px;
+}
+
+.purchase-subtitle {
+  color: #5F535C;
+  margin-bottom: 24px;
+}
+
+.purchase-list {
+  display: grid;
+  gap: 20px;
+}
+
+.purchase-card {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 3px 10px rgba(73, 51, 71, 0.06);
+}
+
+.purchase-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.purchase-header h3 {
+  color: #493347;
+  margin: 0;
+}
+
+.purchase-status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #D9C8BD;
+  color: #493347;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.purchase-status.completed {
+  background: #E1F3E8;
+  color: #246B45;
+}
+
+.purchase-status.failed,
+.purchase-status.refunded {
+  background: #FCE8E6;
+  color: #B42318;
+}
+
+.purchase-status.pending {
+  background: #FFF1D6;
+  color: #8A5A00;
+}
+
+.payment-details {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #D9C8BD;
+}
+
+.payment-details h4 {
+  color: #493347;
+  margin-bottom: 12px;
+}
+
+.transaction-row {
+  background: #F7F1EC;
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.purchase-empty {
+  background: #FFFFFF;
+  padding: 30px;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.purchase-error {
+  color: #B42318;
+}

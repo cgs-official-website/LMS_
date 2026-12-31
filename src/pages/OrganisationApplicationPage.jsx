@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
 import SectionHeading from '../components/SectionHeading.jsx'
 import { apiRequest } from '../services/api.js'
@@ -29,17 +30,39 @@ const EMPTY_FORM = {
   message: '',
 }
 
+function formatPlanPrice(plan) {
+  if (plan.customQuote || plan.price === null || plan.price === undefined) return 'Custom quote'
+  const period = { MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' }[plan.billingPeriod] || 'period'
+  return `₹${Number(plan.price).toLocaleString('en-IN')} per ${period}`
+}
+
 export default function OrganisationApplicationPage() {
+  const [searchParams] = useSearchParams()
   const [form, setForm] = useState(EMPTY_FORM)
   const [plans, setPlans] = useState([])
+  const [preselectedPlan, setPreselectedPlan] = useState(null)
   const [status, setStatus] = useState('idle') // idle | sending | sent | error
   const [applicationNumber, setApplicationNumber] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
     apiRequest('/plans')
-      .then((data) => setPlans(Array.isArray(data.plans) ? data.plans : []))
+      .then((data) => {
+        const list = Array.isArray(data.plans) ? data.plans : []
+        setPlans(list)
+        // Preselect a plan when arriving from the plan calculator. The id is
+        // validated against the currently active plans before applying.
+        const wanted = searchParams.get('plan')
+        if (wanted) {
+          const match = list.find((plan) => plan.id === wanted)
+          if (match) {
+            setForm((current) => ({ ...current, interestedPlanId: match.id }))
+            setPreselectedPlan(match)
+          }
+        }
+      })
       .catch(() => setPlans([]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   function handleChange(event) {
@@ -139,6 +162,29 @@ export default function OrganisationApplicationPage() {
 
               <label htmlFor="org-teachers">Expected teacher / faculty count <span>(if applicable)</span></label>
               <input id="org-teachers" name="expectedTeachers" type="number" min="0" placeholder="e.g. 40" value={form.expectedTeachers} onChange={handleChange} />
+
+              {preselectedPlan && form.interestedPlanId === preselectedPlan.id && (
+                <div className="org-plan-banner" role="status">
+                  <span className="org-plan-banner__icon"><Icon name="spark" size={18} /></span>
+                  <div className="org-plan-banner__body">
+                    <strong>{preselectedPlan.name} preselected</strong>
+                    <p>
+                      {formatPlanPrice(preselectedPlan)}
+                      {preselectedPlan.maxSeats != null && ` · up to ${preselectedPlan.maxSeats.toLocaleString('en-IN')} students`}
+                      {preselectedPlan.storageLimitGb != null && ` · ${preselectedPlan.storageLimitGb} GB storage`}
+                      {' '}— chosen from the plan calculator. Review and change it below if needed.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="org-plan-banner__dismiss"
+                    onClick={() => setPreselectedPlan(null)}
+                    aria-label="Dismiss plan suggestion"
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+              )}
 
               <label htmlFor="org-plan">Interested subscription plan <span>(optional)</span></label>
               <select id="org-plan" name="interestedPlanId" value={form.interestedPlanId} onChange={handleChange}>

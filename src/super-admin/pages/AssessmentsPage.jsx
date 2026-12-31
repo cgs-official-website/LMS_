@@ -1,39 +1,69 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Modal, PageHeader, StatusBadge } from '../components/UI.jsx'
-import {
-  getDemoAssessments,
-  getDemoAssessmentAttempts,
-} from '../data/demoLearningData.js'
+import { apiRequest } from '../../services/api.js'
 
 export default function AssessmentsPage() {
   const [assessments, setAssessments] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
   const [attempts, setAttempts] = useState(null)
-  const [allAttempts, setAllAttempts] = useState([])
+  const [attemptsLoading, setAttemptsLoading] = useState(false)
+  const [attemptsError, setAttemptsError] = useState('')
 
-  useEffect(() => {
-    const records = getDemoAssessments()
-    setAssessments(records)
-
-    const attemptRecords = records.flatMap((item) =>
-      getDemoAssessmentAttempts(item.id)
-    )
-    setAllAttempts(attemptRecords)
+  const loadAssessments = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const data = await apiRequest('/super-admin/assessments')
+      setAssessments(Array.isArray(data.assessments) ? data.assessments : [])
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load assessments')
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
-  const totalAttempts = allAttempts.length
-  const gradedAttempts = allAttempts.filter(
-    (item) => item.status === 'GRADED'
+  useEffect(() => {
+    loadAssessments()
+  }, [loadAssessments])
+
+  const visibleAssessments = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    if (!term) return assessments
+    return assessments.filter((assessment) =>
+      `${assessment.title} ${assessment.course?.title || ''}`.toLowerCase().includes(term)
+    )
+  }, [assessments, search])
+
+  const totalAttempts = assessments.reduce(
+    (sum, assessment) => sum + (assessment._count?.attempts || 0),
+    0
+  )
+  const publishedCount = assessments.filter(
+    (assessment) => assessment.status === 'PUBLISHED'
   ).length
-  const pendingAttempts = allAttempts.filter(
-    (item) => item.status === 'SUBMITTED'
+  const draftCount = assessments.filter(
+    (assessment) => assessment.status === 'DRAFT'
   ).length
 
-  function loadAttempts(assessment) {
-    setAttempts({
-      assessment,
-      rows: getDemoAssessmentAttempts(assessment.id),
-    })
+  async function loadAttempts(assessment) {
+    setAttempts({ assessment, rows: [], loading: true })
+    setAttemptsError('')
+    setAttemptsLoading(true)
+    try {
+      const data = await apiRequest(`/super-admin/assessments/${assessment.id}/attempts`)
+      setAttempts({
+        assessment,
+        rows: Array.isArray(data.attempts) ? data.attempts : [],
+      })
+    } catch (requestError) {
+      setAttemptsError(requestError.message || 'Unable to load assessment attempts')
+      setAttempts({ assessment, rows: [] })
+    } finally {
+      setAttemptsLoading(false)
+    }
   }
 
   return (
@@ -42,8 +72,10 @@ export default function AssessmentsPage() {
         eyebrow="LEARNING OPERATIONS"
         title="Assessment Management"
         description="Monitor platform assessments and inspect learner submissions."
-        status="Demo Data"
+        status={loading ? 'Loading' : error ? 'Connection Error' : 'Live Data'}
       />
+
+      {error && <p className="sa-form-error" role="alert">{error}</p>}
 
       <div className="sa-metrics sa-assessment-metrics">
         <article className="sa-metric-card">
@@ -59,15 +91,15 @@ export default function AssessmentsPage() {
         </article>
 
         <article className="sa-metric-card">
-          <p>Graded Attempts</p>
-          <h2>{gradedAttempts}</h2>
-          <span>Evaluation completed</span>
+          <p>Published</p>
+          <h2>{publishedCount}</h2>
+          <span>Available to learners</span>
         </article>
 
         <article className="sa-metric-card">
-          <p>Awaiting Evaluation</p>
-          <h2>{pendingAttempts}</h2>
-          <span>Submitted by learners</span>
+          <p>Draft</p>
+          <h2>{draftCount}</h2>
+          <span>Not yet published</span>
         </article>
       </div>
 
@@ -81,9 +113,20 @@ export default function AssessmentsPage() {
             </p>
           </div>
 
-          <span className="sa-assessment-count">
-            {assessments.length} Records
-          </span>
+          <div className="sa-toolbar-controls">
+            <label className="sa-search-control">
+              <span>Search</span>
+              <input
+                type="search"
+                placeholder="Search assessments or courses..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <span className="sa-assessment-count">
+              {visibleAssessments.length} Records
+            </span>
+          </div>
         </div>
 
         <div className="sa-assessment-table-wrap">
@@ -100,7 +143,7 @@ export default function AssessmentsPage() {
             </thead>
 
             <tbody>
-              {assessments.map((assessment, index) => (
+              {visibleAssessments.map((assessment, index) => (
                 <tr key={assessment.id}>
                   <td>
                     <div className="sa-assessment-title-cell">
@@ -119,7 +162,7 @@ export default function AssessmentsPage() {
 
                   <td>
                     <span className="sa-assessment-number">
-                      {assessment.questions?.length || 0}
+                      {Array.isArray(assessment.questions) ? assessment.questions.length : 0}
                     </span>
                   </td>
 
@@ -146,12 +189,22 @@ export default function AssessmentsPage() {
                 </tr>
               ))}
 
-              {!assessments.length && (
+              {!loading && !visibleAssessments.length && (
                 <tr>
                   <td colSpan="6">
                     <div className="sa-empty-state">
-                      No assessments available.
+                      {assessments.length
+                        ? 'No assessments match your search.'
+                        : 'No assessments have been created yet.'}
                     </div>
+                  </td>
+                </tr>
+              )}
+
+              {loading && (
+                <tr>
+                  <td colSpan="6">
+                    <div className="sa-empty-state">Loading assessments...</div>
                   </td>
                 </tr>
               )}
@@ -160,8 +213,8 @@ export default function AssessmentsPage() {
         </div>
 
         <div className="sa-assessment-footer">
-          <span>Showing {assessments.length} assessment records</span>
-          <span>Browser demo mode · Read only</span>
+          <span>Showing {visibleAssessments.length} assessment records</span>
+          <span>Read only · Grading managed by teaching staff</span>
         </div>
       </section>
 
@@ -177,6 +230,10 @@ export default function AssessmentsPage() {
             <p className="sa-assessment-modal-description">
               Learner activity and submission records for this assessment.
             </p>
+
+            {attemptsError && (
+              <p className="sa-form-error" role="alert">{attemptsError}</p>
+            )}
 
             <div className="sa-assessment-table-wrap">
               <table className="sa-assessment-table sa-attempt-table">
@@ -209,7 +266,7 @@ export default function AssessmentsPage() {
 
                       <td>
                         <strong className="sa-attempt-score">
-                          {attempt.score ?? 'Not graded'}
+                          {attempt.score != null ? Number(attempt.score) : 'Not graded'}
                         </strong>
                       </td>
 
@@ -219,12 +276,20 @@ export default function AssessmentsPage() {
                     </tr>
                   ))}
 
-                  {!attempts.rows.length && (
+                  {!attemptsLoading && !attempts.rows.length && !attemptsError && (
                     <tr>
                       <td colSpan="4">
                         <div className="sa-empty-state">
                           No attempts have been submitted.
                         </div>
+                      </td>
+                    </tr>
+                  )}
+
+                  {attemptsLoading && (
+                    <tr>
+                      <td colSpan="4">
+                        <div className="sa-empty-state">Loading attempts...</div>
                       </td>
                     </tr>
                   )}

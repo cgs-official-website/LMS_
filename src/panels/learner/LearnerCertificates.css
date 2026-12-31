@@ -1,0 +1,141 @@
+
+.learner-certificates {
+  padding: 25px;
+  color: #302333;
+}
+
+.certificates-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.certificates-header h2 {
+  color: #493347;
+  margin: 0 0 8px;
+}
+
+.certificates-header p {
+  color: #5F535C;
+  margin: 0;
+}
+
+.certificates-count {
+  background: #D9C8BD;
+  padding: 9px 15px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.certificates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.certificate-card {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 3px 12px rgba(73, 51, 71, 0.06);
+}
+
+.certificate-icon {
+  font-size: 35px;
+  margin-bottom: 12px;
+}
+
+.certificate-status {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.certificate-status.active {
+  background: #e5f4e8;
+  color: #26723a;
+}
+
+.certificate-status.revoked {
+  background: #fbe8e7;
+  color: #a83232;
+}
+
+.certificate-card h3 {
+  color: #493347;
+  margin: 16px 0 8px;
+}
+
+.certificate-type {
+  color: #C9825B;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.certificate-information {
+  margin-top: 18px;
+  border-top: 1px solid #eee5e0;
+  padding-top: 12px;
+}
+
+.certificate-information p {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.certificate-information strong {
+  color: #493347;
+}
+
+.certificate-information span {
+  color: #5F535C;
+  overflow-wrap: anywhere;
+}
+
+.certificates-empty {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 45px 20px;
+  text-align: center;
+}
+
+.certificates-empty h3 {
+  color: #493347;
+}
+
+.certificates-empty p {
+  color: #5F535C;
+}
+
+.certificates-loading {
+  padding: 40px;
+  text-align: center;
+}
+
+.certificates-error {
+  background: #fbe8e7;
+  color: #a83232;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 600px) {
+  .learner-certificates {
+    padding: 15px;
+  }
+
+  .certificates-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

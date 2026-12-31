@@ -1,0 +1,260 @@
+
+.learner-payment-history {
+  padding: 28px;
+  min-height: 100vh;
+  background: #F7F1EC;
+  color: #302333;
+}
+
+.payment-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.payment-history-header h1 {
+  color: #493347;
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.payment-history-header p,
+.payment-section-description {
+  color: #5F535C;
+  font-size: 14px;
+}
+
+.payment-refresh-btn {
+  background: #493347;
+  color: #fff;
+  border: none;
+  padding: 11px 20px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.payment-refresh-btn:hover {
+  background: #60465A;
+}
+
+.payment-refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.payment-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-bottom: 30px;
+}
+
+.payment-summary-card {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.payment-summary-card span {
+  color: #5F535C;
+  font-size: 14px;
+}
+
+.payment-summary-card h2 {
+  color: #493347;
+  font-size: 25px;
+  margin-top: 12px;
+}
+
+.payment-history-section h2 {
+  color: #493347;
+  font-size: 21px;
+  margin-bottom: 7px;
+}
+
+.payment-section-description {
+  margin-bottom: 20px;
+}
+
+.payment-card {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 23px;
+  margin-bottom: 20px;
+}
+
+.payment-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #EAE0DA;
+}
+
+.payment-card-header h3 {
+  color: #493347;
+  font-size: 17px;
+  margin-bottom: 7px;
+}
+
+.payment-card-header p {
+  color: #5F535C;
+  font-size: 14px;
+}
+
+.payment-amount {
+  color: #C9825B !important;
+  white-space: nowrap;
+}
+
+.payment-purchase-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 16px 0;
+  color: #5F535C;
+  font-size: 13px;
+}
+
+.payment-transactions h4 {
+  color: #493347;
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+
+.transaction-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  background: #F7F1EC;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+
+.transaction-details {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.transaction-details strong {
+  color: #493347;
+  font-size: 12px;
+}
+
+.transaction-details span {
+  color: #5F535C;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.transaction-details .transaction-date {
+  margin-top: 7px;
+  color: #827580;
+}
+
+.transaction-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.transaction-right strong {
+  color: #493347;
+  font-size: 16px;
+}
+
+.payment-status {
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.payment-success {
+  background: #E5F2E7;
+  color: #347044;
+}
+
+.payment-pending {
+  background: #FFF0D9;
+  color: #98621C;
+}
+
+.payment-failed {
+  background: #FCE8E6;
+  color: #A12622;
+}
+
+.payment-default {
+  background: #EAE0DA;
+  color: #5F535C;
+}
+
+.payment-empty,
+.payment-no-transaction {
+  color: #5F535C;
+  font-size: 14px;
+  padding: 15px 0;
+}
+
+.payment-empty-card {
+  background: #FFFFFF;
+  border: 1px solid #D9C8BD;
+  border-radius: 12px;
+  padding: 35px;
+  text-align: center;
+}
+
+.payment-empty-card h3 {
+  color: #493347;
+  margin-bottom: 8px;
+}
+
+.payment-empty-card p {
+  color: #5F535C;
+  font-size: 14px;
+}
+
+.payment-error {
+  background: #FCE8E6;
+  color: #A12622;
+  padding: 12px;
+  border-radius: 7px;
+  margin-bottom: 15px;
+}
+
+@media (max-width: 700px) {
+  .learner-payment-history {
+    padding: 16px;
+  }
+
+  .payment-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-history-header,
+  .payment-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .transaction-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .transaction-right {
+    align-items: flex-start;
+  }
+}

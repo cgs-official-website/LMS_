@@ -1,8 +1,8 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import DataTable from '../components/DataTable.jsx'
 import { Modal, PageHeader, StatCard, StatusBadge, Toast } from '../components/UI.jsx'
-import { getDemoContent, updateDemoContentStatus } from '../data/demoLearningData.js'
+import { apiRequest } from '../../services/api.js'
 
 const columns = [
   { key: 'title', label: 'Content', sortable: true },
@@ -10,10 +10,10 @@ const columns = [
   { key: 'course', label: 'Course', sortable: true },
   { key: 'type', label: 'Type', sortable: true },
   {
-    key: 'uploadedAt',
+    key: 'createdAt',
     label: 'Uploaded',
     sortable: true,
-    render: (item) => new Date(item.uploadedAt).toLocaleDateString(),
+    render: (item) => new Date(item.createdAt).toLocaleDateString(),
   },
   { key: 'status', label: 'Status', status: true },
 ]
@@ -29,29 +29,32 @@ export default function ContentPage() {
   const [typeFilter, setTypeFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
   const [details, setDetails] = useState(null)
-  const [sortKey, setSortKey] = useState('uploadedAt')
+  const [sortKey, setSortKey] = useState('createdAt')
   const [sortDirection, setSortDirection] = useState('desc')
+  const [saving, setSaving] = useState(false)
 
-  function loadContent() {
+  const loadContent = useCallback(async () => {
+    setLoading(true)
+    setError('')
     try {
-      setError('')
-      const records = getDemoContent()
-
-      setContent(records.map((item) => ({
-        ...item,
-        uploadedAt: item.createdAt,
-        statusLabel: item.status.replaceAll('_', ' '),
-      })))
+      const data = await apiRequest('/super-admin/content')
+      setContent(
+        (Array.isArray(data.contents) ? data.contents : []).map((item) => ({
+          ...item,
+          instructor: item.instructor?.name || 'Not assigned',
+          course: item.course?.title || 'Unknown course',
+        }))
+      )
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load demo content')
+      setError(requestError.message || 'Unable to load content')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     loadContent()
-  }, [])
+  }, [loadContent])
 
   const visibleContent = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -70,7 +73,7 @@ export default function ContentPage() {
         const firstValue = first[sortKey]
         const secondValue = second[sortKey]
 
-        const comparison = sortKey === 'uploadedAt'
+        const comparison = sortKey === 'createdAt'
           ? new Date(firstValue) - new Date(secondValue)
           : String(firstValue).localeCompare(String(secondValue), undefined, { numeric: true })
 
@@ -78,20 +81,32 @@ export default function ContentPage() {
       })
   }, [content, search, typeFilter, statusFilter, sortKey, sortDirection])
 
-  function reviewContent(item, status) {
+  async function reviewContent(item, status) {
     try {
-      const updatedContent = updateDemoContentStatus(item.id, status)
+      setSaving(true)
+      setError('')
 
-      setContent(updatedContent.map((record) => ({
-        ...record,
-        uploadedAt: record.createdAt,
-        statusLabel: record.status.replaceAll('_', ' '),
-      })))
+      const data = await apiRequest(`/super-admin/content/${item.id}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      })
 
+      setContent((current) => current.map((record) =>
+        record.id === item.id
+          ? {
+              ...record,
+              ...data.content,
+              instructor: record.instructor,
+              course: record.course,
+            }
+          : record
+      ))
       setDetails(null)
-      setToast(`Demo content ${status.toLowerCase().replaceAll('_', ' ')} successfully`)
+      setToast(`Content ${status.toLowerCase().replaceAll('_', ' ')}`)
     } catch (requestError) {
-      setError(requestError.message || 'Unable to update demo content status')
+      setError(requestError.message || 'Unable to update content status')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -100,7 +115,7 @@ export default function ContentPage() {
       setSortDirection((direction) => direction === 'asc' ? 'desc' : 'asc')
     } else {
       setSortKey(key)
-      setSortDirection(key === 'uploadedAt' ? 'desc' : 'asc')
+      setSortDirection(key === 'createdAt' ? 'desc' : 'asc')
     }
   }
 
@@ -110,14 +125,14 @@ export default function ContentPage() {
         eyebrow="INSTRUCTOR CONTENT MODERATION"
         title="Content Management"
         description="Review instructor-provided learning materials and manage publication status."
-        status={loading ? 'Loading' : 'Demo Data'}
+        status={loading ? 'Loading' : error ? 'Connection Error' : 'Live Data'}
       />
 
       <section className="sa-metrics sa-metrics--preview">
         <StatCard
           label="Instructor uploads"
           value={content.length}
-          note="Browser demo records"
+          note="Platform content records"
         />
         <StatCard
           label="Published"
@@ -135,7 +150,7 @@ export default function ContentPage() {
         <div className="sa-table-toolbar">
           <div>
             <h2>Instructor-provided learning content</h2>
-            <p>{visibleContent.length} records · Browser demo mode</p>
+            <p>{visibleContent.length} records</p>
           </div>
 
           <div className="sa-toolbar-controls">
@@ -180,7 +195,11 @@ export default function ContentPage() {
         </div>
 
         {error && <p className="sa-form-error" role="alert">{error}</p>}
-        {loading && <p>Loading demo content...</p>}
+        {loading && <p>Loading content...</p>}
+
+        {!loading && !content.length && !error && (
+          <p className="sa-empty-state">No instructor content has been uploaded yet.</p>
+        )}
 
         {!loading && (
           <DataTable
@@ -200,7 +219,7 @@ export default function ContentPage() {
       <Modal
         open={Boolean(details)}
         title={details?.title || 'Content details'}
-        eyebrow="INSTRUCTOR UPLOAD · DEMO MODERATION"
+        eyebrow="INSTRUCTOR UPLOAD · MODERATION"
         onClose={() => setDetails(null)}
         size="wide"
       >
@@ -224,22 +243,29 @@ export default function ContentPage() {
 
               <div>
                 <span>Uploaded</span>
-                <strong>{formatDateTime(details.uploadedAt)}</strong>
+                <strong>{formatDateTime(details.createdAt)}</strong>
               </div>
 
               <div>
                 <span>Status</span>
-                <StatusBadge value={details.statusLabel} />
+                <StatusBadge value={details.status.replaceAll('_', ' ')} />
               </div>
 
               <div>
-                <span>Demo file</span>
-                <strong>{details.fileName}</strong>
+                <span>Material</span>
+                <strong>{details.materialUrl || details.storageKey || 'No file reference'}</strong>
               </div>
+
+              {details.reviewedAt && (
+                <div>
+                  <span>Last reviewed</span>
+                  <strong>{formatDateTime(details.reviewedAt)}</strong>
+                </div>
+              )}
 
               <div className="sa-content-description">
                 <span>Description</span>
-                <strong>{details.description}</strong>
+                <strong>{details.description || 'No description provided'}</strong>
               </div>
             </div>
 
@@ -247,6 +273,7 @@ export default function ContentPage() {
               <button
                 type="button"
                 className="sa-modal-cancel"
+                disabled={saving}
                 onClick={() => setDetails(null)}
               >
                 Close
@@ -256,6 +283,7 @@ export default function ContentPage() {
                 <button
                   type="button"
                   className="sa-modal-cancel"
+                  disabled={saving}
                   onClick={() => reviewContent(details, 'UNDER_REVIEW')}
                 >
                   Mark for review
@@ -267,6 +295,7 @@ export default function ContentPage() {
                   <button
                     type="button"
                     className="sa-modal-cancel"
+                    disabled={saving}
                     onClick={() => reviewContent(details, 'REJECTED')}
                   >
                     Reject
@@ -275,6 +304,7 @@ export default function ContentPage() {
                   <button
                     type="button"
                     className="sa-primary-button"
+                    disabled={saving}
                     onClick={() => reviewContent(details, 'APPROVED')}
                   >
                     Approve
@@ -286,9 +316,21 @@ export default function ContentPage() {
                 <button
                   type="button"
                   className="sa-primary-button"
+                  disabled={saving}
                   onClick={() => reviewContent(details, 'PUBLISHED')}
                 >
                   Publish
+                </button>
+              )}
+
+              {details.status === 'REJECTED' && (
+                <button
+                  type="button"
+                  className="sa-modal-cancel"
+                  disabled={saving}
+                  onClick={() => reviewContent(details, 'DRAFT')}
+                >
+                  Return to draft
                 </button>
               )}
             </div>
