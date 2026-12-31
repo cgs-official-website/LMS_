@@ -171,8 +171,14 @@ function ScrollToRoute() {
   return null
 }
 
+
 function getStoredUser() {
   try {
+    // A valid stored user is considered only when an auth token exists.
+    const token = localStorage.getItem('nexora_token')
+
+    if (!token) return null
+
     const stored =
       localStorage.getItem('nexoraUser') ||
       localStorage.getItem('nexora_user')
@@ -182,6 +188,7 @@ function getStoredUser() {
     return null
   }
 }
+
 
 const ROLE_DASHBOARDS = [
   ['SUPER_ADMIN', '/super-admin'],
@@ -234,22 +241,7 @@ function App() {
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/contact" element={<ContactPage />} />
 
-          <Route
-  path="organisations/monitoring"
-  element={<OrganisationMonitoringPage />}
-/>
-<Route
-  path="organisations/monitoring/:orgId"
-  element={<OrganisationMonitoringDetailPage />}
-/>
-<Route
-  path="organisations/monitoring-demo"
-  element={<OrganisationMonitoringDemoPage />}
-/>
-<Route
-  path="organisations/monitoring-demo/:orgId"
-  element={<OrganisationMonitoringDemoDetailPage />}
-/>
+
 
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -340,6 +332,25 @@ function App() {
               path="organisation-applications"
               element={<OrganisationApplicationsPage />}
             />
+            <Route
+  path="organisations/monitoring"
+  element={<OrganisationMonitoringPage />}
+/>
+
+<Route
+  path="organisations/monitoring/:orgId"
+  element={<OrganisationMonitoringDetailPage />}
+/>
+
+<Route
+  path="organisations/monitoring-demo"
+  element={<OrganisationMonitoringDemoPage />}
+/>
+
+<Route
+  path="organisations/monitoring-demo/:orgId"
+  element={<OrganisationMonitoringDemoDetailPage />}
+/>
             <Route path="users" element={<UsersPage />} />
             <Route
               path="courses"

@@ -92,11 +92,15 @@ function SuperAdminLayout() {
     }
   }, [notificationOpen])
 
-  function handleLogout() {
-    localStorage.removeItem('nexora_token')
-    localStorage.removeItem('nexora_user')
-    navigate('/login')
-  }
+
+function handleLogout() {
+  localStorage.removeItem('nexora_token')
+  localStorage.removeItem('nexora_user')
+  localStorage.removeItem('nexoraUser')
+
+  navigate('/', { replace: true })
+}
+
 
   const recentNotifications = [...notifications]
     .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt))
